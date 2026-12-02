@@ -13,6 +13,7 @@
                         <NativeMenuItem Header="Show LootDrop" Click="TrayShow_Click"/>
                         <NativeMenuItem Header="Settings" Click="TraySettings_Click"/>
                         <NativeMenuItemSeparator/>
+                        <NativeMenuItem Header="Check for updates" Click="TrayCheckUpdates_Click"/>
                         <NativeMenuItem Header="Exit LootDrop" Click="TrayExit_Click"/>
                     </NativeMenu>
                 </TrayIcon.Menu>

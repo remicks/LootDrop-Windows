@@ -90,6 +90,9 @@
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="Padding" Value="12"/>
         </Style>
+        <Style Selector="GridSplitter#NavigationSplitter:pointerover, GridSplitter#NavigationSplitter:focus-visible">
+            <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+        </Style>
         <Style Selector="Button.offer-icon">
             <Setter Property="Width" Value="32"/>
             <Setter Property="Height" Value="32"/>
@@ -130,7 +133,13 @@
         <StyleInclude Source="/Styles/Interface.axaml"/>
     </Window.Styles>
 
-    <Grid x:Name="ShellGrid" ColumnDefinitions="220,*">
+    <Grid x:Name="ShellGrid" ColumnDefinitions="220,6,*">
+
+        <!-- Drag or use Left/Right to resize the navigation pane; the width is remembered. -->
+        <GridSplitter x:Name="NavigationSplitter" Grid.Column="1" ResizeDirection="Columns" ResizeBehavior="PreviousAndNext"
+                      Background="Transparent" Focusable="True" KeyboardIncrement="10"
+                      ToolTip.Tip="Drag to resize navigation. When focused, Left and Right arrows resize it."
+                      AutomationProperties.Name="Resize navigation"/>
 
         <!-- SIDEBAR -->
 
@@ -232,11 +241,12 @@
                 </StackPanel>
                 </ScrollViewer>
 
-                <Border x:Name="SidebarStatus" Grid.Row="2"
+                <StackPanel x:Name="SidebarFooter" Grid.Row="2" Margin="12,4,12,8" Spacing="2">
+                <Border x:Name="SidebarStatus"
                         Background="{DynamicResource PanelBrush}"
                         CornerRadius="9"
                         Padding="12"
-                        Margin="12">
+                        Margin="0,0,0,6">
 
                     <StackPanel Spacing="5">
                         <TextBlock Text="SYSTEM STATUS"
@@ -251,12 +261,25 @@
 
                 </Border>
 
+                <!-- Window actions live in the navigation footer (RMPCS 0.14.13 / RustyLlama 0.1.15). -->
+                <Grid x:Name="FooterActions" ColumnDefinitions="*,*" ColumnSpacing="6" RowSpacing="4">
+                    <Button x:Name="NavDockButton" Click="FooterDock_Click"
+                            ToolTip.Tip="Desktop sidebar: pin LootDrop to the edge of the screen as a narrow sidebar that reserves desktop space. Options are in Settings › Window &amp; layout."
+                            AutomationProperties.Name="Desktop sidebar mode">⇥ Sidebar</Button>
+                    <Button x:Name="NavQuitButton" Grid.Column="1" Click="FooterQuit_Click"
+                            ToolTip.Tip="Quit LootDrop completely (it will not stay in the tray)"
+                            AutomationProperties.Name="Quit LootDrop">✕ Quit</Button>
+                </Grid>
+                <TextBlock x:Name="FooterVersionText" HorizontalAlignment="Right" FontSize="10" Margin="0,4,4,0"
+                           Classes="muted"/>
+                </StackPanel>
+
             </Grid>
         </Border>
 
         <!-- MAIN DASHBOARD -->
 
-        <Grid x:Name="MainArea" Grid.Column="1" RowDefinitions="Auto,*">
+        <Grid x:Name="MainArea" Grid.Column="2" RowDefinitions="Auto,*">
 
             <!-- TOP BAR -->
 
@@ -333,6 +356,8 @@
                         <TextBlock x:Name="PageTitle"
                                    Text="Discover Free Games"
                                    Classes="heading"/>
+                        <TextBlock x:Name="PageDescription" Classes="muted" TextWrapping="Wrap"
+                                   Text="Live giveaways from every feed that are open and still free to claim."/>
                         <TextBlock x:Name="StatusText"
                                    Text="Connecting to GamerPower…"
                                    Foreground="{DynamicResource SuccessBrush}"
@@ -612,7 +637,14 @@
                             <CheckBox MinHeight="44" Theme="{StaticResource PreferenceSwitch}" x:Name="StartWithWindowsCheck"
                                       Content="Start LootDrop with Windows, minimized to the tray"
                                       IsChecked="False" Foreground="{DynamicResource PrimaryTextBrush}"/>
-                            <TextBlock Text="Windows startup uses a per-user startup entry; no administrator permission is required. When in the tray, right-click its icon for Show / Settings / Exit."
+                            <CheckBox MinHeight="44" Theme="{StaticResource PreferenceSwitch}" x:Name="ShowTaskbarButtonCheck"
+                                      Content="Show a taskbar button while LootDrop is open"
+                                      IsChecked="True" Foreground="{DynamicResource PrimaryTextBrush}"
+                                      ToolTip.Tip="Without a taskbar button, minimizing always sends LootDrop to the tray."/>
+                            <CheckBox MinHeight="44" Theme="{StaticResource PreferenceSwitch}" x:Name="ConfirmExitCheck"
+                                      Content="Ask before quitting LootDrop"
+                                      IsChecked="False" Foreground="{DynamicResource PrimaryTextBrush}"/>
+                            <TextBlock Text="Windows startup uses a per-user startup entry; no administrator permission is required. When in the tray, right-click its icon for Show / Settings / Check for updates / Exit. The tray icon shows a small dot while refreshing (blue), when a feed has a problem (amber) or when new offers arrived while LootDrop was hidden (green)."
                                        TextWrapping="Wrap" Classes="muted"/>
                             <TextBlock x:Name="StartupStatusText" Foreground="{DynamicResource MutedTextBrush}"
                                        FontSize="11" TextWrapping="Wrap"/>
@@ -643,6 +675,12 @@
                                 <ComboBoxItem Content="Right"/>
                             </ComboBox>
                             <TextBlock Text="The sidebar collapse button is always available. Icons have tooltips in compact mode." Classes="muted" TextWrapping="Wrap"/>
+                            <TextBlock x:Name="NavigationWidthText" Classes="muted" TextWrapping="Wrap"/>
+                            <Button x:Name="ResetNavigationWidthButton" Content="Reset navigation width" Click="ResetNavigationWidth_Click" HorizontalAlignment="Left"/>
+                            <CheckBox MinHeight="44" Theme="{StaticResource PreferenceSwitch}" x:Name="RememberWindowCheck"
+                                      Content="Remember window size and position"
+                                      IsChecked="True" Foreground="{DynamicResource PrimaryTextBrush}"
+                                      ToolTip.Tip="If the remembered display is no longer connected, LootDrop opens on a display that is."/>
                         </StackPanel>
                     </Border>
 
@@ -780,7 +818,7 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
                     <TextBlock x:Name="HelpEmptyText" Text="No matching topics. Try a shorter search." IsVisible="False" Classes="muted"/>
-                    <TextBlock Text="LootDrop version 2 · Windows · 0.7.11" Classes="muted"/>
+                    <TextBlock x:Name="HelpVersionText" Text="LootDrop version 2 · Windows" Classes="muted"/>
                 </StackPanel>
             </ScrollViewer>
             <ScrollViewer x:Name="ThemesScroll" Grid.Row="0"

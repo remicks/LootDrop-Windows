@@ -145,16 +145,24 @@ public partial class MainWindow : Window
         };
         PropertyChanged += (_, args) =>
         {
-            if (args.Property == WindowStateProperty && WindowState == WindowState.Minimized && minimizeToTray)
+            if (args.Property == WindowStateProperty && WindowState == WindowState.Minimized && MinimizeGoesToTray)
                 HideToTray();
         };
         Closing += (_, args) =>
         {
-            if (!allowExit && closeToTray)
+            // Never hold up Windows shutdown or sign-out.
+            if (allowExit || args.CloseReason == WindowCloseReason.OSShutdown) { CaptureWindowPlacement(); SaveLibrary(); return; }
+            if (closeToTray)
             {
                 args.Cancel = true;
                 HideToTray();
             }
+            else if (confirmExit)
+            {
+                args.Cancel = true;
+                Dispatcher.UIThread.Post(() => _ = RequestExitAsync());
+            }
+            else { CaptureWindowPlacement(); SaveLibrary(); }
         };
         Opened += (_, _) =>
         {
@@ -191,6 +199,7 @@ public partial class MainWindow : Window
             MinimizeToTrayCheck.IsChecked = minimizeToTray;
             CloseToTrayCheck.IsChecked = closeToTray;
             StartWithWindowsCheck.IsChecked = startWithWindows;
+            LoadWindowOptions(state);
 
             if (rememberFiltersOnLaunch)
             {
@@ -213,6 +222,7 @@ public partial class MainWindow : Window
         }
         InitializeIconChoices();
         InitializeSettingsInterface();
+        InitializeWindowOptions();
         _isReady = true;
         ApplyTheme(themeName, customAccentHex, save: false);
         RefreshSavedThemeList();
@@ -249,7 +259,7 @@ public partial class MainWindow : Window
     {
         try
         {
-            _library.Save(new LibraryState
+            var state = new LibraryState
             {
                 Games = _saved.Values.OrderBy(g => g.Id).ToList(),
                 SidebarCollapsed = sidebarCollapsed,
@@ -274,7 +284,9 @@ public partial class MainWindow : Window
                 CustomThemes = customThemes.ToList(),
                 ThemeBackgroundPath = backgroundImagePath,
                 SortIndex = Math.Max(0, SortBox.SelectedIndex)
-            });
+            };
+            StoreWindowOptions(state);
+            _library.Save(state);
         }
         catch (Exception ex)
         {
@@ -355,6 +367,7 @@ public partial class MainWindow : Window
         _checksCancellation = new CancellationTokenSource();
         var token = _checksCancellation.Token;
         RefreshButton.IsEnabled = false;
+        SetTrayRefreshing(true);
         StatusText.Text = "Connecting to giveaway feeds…";
 
         try
@@ -367,6 +380,7 @@ public partial class MainWindow : Window
 
             var tasks = _providers.Select(p => FetchSafely(p.Fetch, p.Name, token)).ToList();
             var errors = new List<string>();
+            var failedSources = new List<string>();
             var finished = 0;
             var received = 0;
             var liveGames = new List<GameOffer>();
@@ -377,7 +391,7 @@ public partial class MainWindow : Window
                 var (source, offers, error) = await completed;
                 if (token.IsCancellationRequested) return;
                 finished++;
-                if (error.Length != 0) errors.Add($"{source}: {error}");
+                if (error.Length != 0) { errors.Add($"{source}: {error}"); failedSources.Add(source); }
                 if (error.Length == 0)
                 {
                     var validOffers = offers.Where(g => g.SourceName == source).Take(500).ToArray();
@@ -427,6 +441,7 @@ public partial class MainWindow : Window
             }
 
             SaveLibrary();
+            RecordRefreshResult(liveGames.Select(OfferIdentity.Key), failedSources);
             if (received == 0)
             {
                 StatusText.Text = errors.Count > 0
@@ -452,6 +467,7 @@ public partial class MainWindow : Window
         {
             _isLoading = false;
             RefreshButton.IsEnabled = true;
+            SetTrayRefreshing(false);
             UpdateStats();
         }
     }
@@ -722,6 +738,8 @@ public partial class MainWindow : Window
 
     private void HideToTray()
     {
+        CaptureWindowPlacement();
+        if (rememberWindow && _isReady) SaveLibrary();
         _desktopDock?.Suspend();
         ShowInTaskbar = false;
         Hide();
@@ -729,10 +747,11 @@ public partial class MainWindow : Window
 
     public void RestoreFromTray()
     {
-        ShowInTaskbar = true;
-        WindowState = WindowState.Normal;
+        ShowInTaskbar = showTaskbarButton;
+        if (WindowState == WindowState.Minimized) WindowState = savedWindowMaximized ? WindowState.Maximized : WindowState.Normal;
         Show();
         Activate();
+        KeepWindowReachable();
     }
 
     public void OpenSettingsFromTray()
@@ -985,14 +1004,7 @@ public partial class MainWindow : Window
     {
         if (_dockAppearance) return;
         UpdateSettingsNavigation();
-        const int compactWidth = 76;
-        const int expandedWidth = 220;
-        var width = sidebarCollapsed ? compactWidth : expandedWidth;
-        ShellGrid.ColumnDefinitions = sidebarRight
-            ? new ColumnDefinitions($"*,{width}")
-            : new ColumnDefinitions($"{width},*");
-        Grid.SetColumn(SidebarPanel, sidebarRight ? 1 : 0);
-        Grid.SetColumn(MainArea, sidebarRight ? 0 : 1);
+        ApplyNavigationColumns();
 
         SidebarLogo.IsVisible = !sidebarCollapsed; DeveloperBrand.IsVisible = !sidebarCollapsed;
         SidebarTagline.IsVisible = !sidebarCollapsed;
@@ -1153,6 +1165,7 @@ public partial class MainWindow : Window
             "wishlist" => "My Wishlist", "claimed" => "Claimed Backlog", "valuable" => "Highest Value Games",
             "recent" => "Recently Added", "all" => "All Games", _ => "Discover Free Games"
         };
+        PageDescription.Text = PageDescriptionFor(section);
         if (section == "valuable") SortBox.SelectedIndex = 1;
         if (section == "recent") SortBox.SelectedIndex = 0;
         ApplyFilters();

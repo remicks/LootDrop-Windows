@@ -57,6 +57,7 @@ public partial class MainWindow
         {
             var supported = OperatingSystem.IsWindows() && TryGetPlatformHandle()?.HandleDescriptor == "HWND";
             DockEnableCheck.IsEnabled = supported;
+            NavDockButton.IsEnabled = supported;
             if (supported) _dockMonitors = DesktopDockService.Monitors(this);
             DockMonitorBox.ItemsSource = new[] { "Current display when docking" }.Concat(_dockMonitors.Select(m => m.Label)).ToArray();
             DockMonitorBox.SelectedIndex = string.IsNullOrEmpty(_dockMonitor) ? 0 : Math.Max(0, Array.FindIndex(_dockMonitors, m => m.Id == _dockMonitor) + 1);
@@ -154,8 +155,12 @@ public partial class MainWindow
         }
         DockToolbar.IsVisible = enabled; SidebarPanel.IsVisible = !enabled;
         DockFiltersButton.IsVisible = enabled; DiscoveryFilters.IsVisible = !enabled;
-        ShellGrid.ColumnDefinitions = enabled ? new ColumnDefinitions("*") : new ColumnDefinitions("220,*");
-        Grid.SetColumn(MainArea, enabled ? 0 : 1);
+        if (enabled)
+        {
+            ShellGrid.ColumnDefinitions = new ColumnDefinitions("*");
+            Grid.SetColumn(MainArea, 0);
+            NavigationSplitter.IsVisible = false;
+        }
         HeaderGrid.RowDefinitions = new RowDefinitions(enabled ? "Auto,Auto" : "Auto");
         Grid.SetRow(HeaderActions, enabled ? 1 : 0); Grid.SetColumn(HeaderActions, 1);
         Grid.SetColumnSpan(SearchBox, enabled ? 2 : 1);

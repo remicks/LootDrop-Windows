@@ -103,6 +103,7 @@ Throws(() => new LocalLibraryService(temp).Load(), "Null custom theme color reje
 DesktopDockChecks.RunCore(Check, temp);
 ReliabilityChecks.RunCore(Check, temp);
 OfferInterfaceChecks.RunCore(Check);
+NavigationQolChecks.RunCore(Check, temp);
 await UpdateChecks.RunCore(Check, temp);
 ThemeChecks.Run(Check, temp, args.Contains("--theme-screenshots"));
 // All fixtures are under this harness's own build directory; no real app data is used.

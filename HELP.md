@@ -60,7 +60,8 @@ Wallpaper is optional and copied to the managed local folder. Low graphics mode 
 
 ## Tray, startup and keyboard access
 
-Settings controls minimize/close-to-tray behavior. Use the tray menu's Exit to fully quit. Start with Windows is opt-in and uses this Windows user's startup entry; enabling it does not require administrator access.
+Settings > Startup & tray controls minimize/close-to-tray behavior. Use Quit at the bottom of the navigation, or the tray menu's Exit, to fully quit. Turn on Ask before quitting for a confirmation first. Turn off Show a taskbar button to keep LootDrop out of the taskbar; minimizing then always goes to the tray. Start with Windows is opt-in and uses this Windows user's startup entry; enabling it does not require administrator access.
+The tray menu offers Show LootDrop, Settings, Check for updates and Exit. Check for updates opens Settings > Updates and runs a check; nothing is downloaded or installed without your choice. A small dot on the tray icon shows status: blue while refreshing, amber when a feed had a problem, green when new offers arrived while LootDrop was hidden. Hover over the icon for details; opening LootDrop clears the green dot.
 F1 opens Help. Tab and Shift+Tab move between controls; Enter/Space activate buttons. Escape closes offer details. Use the visible Details button if hover is inconvenient. Compact sidebar buttons retain hover names.
 
 ## Store sign-in shortcuts and remembered sessions
@@ -84,14 +85,15 @@ All eight colors are also available through a shortcut's Properties > Change Ico
 
 ## Desktop sidebar mode: reserved screen space
 
-Settings > Desktop sidebar mode pins LootDrop to the left or right edge and asks Windows to reserve that strip of your selected display. Other maximized apps use the remaining work area. Ordinary windows remain movable, and fullscreen games or Windows system screens can cover the sidebar. This is not a security boundary.
+Choose Sidebar at the bottom of the navigation, or turn on Settings > Window & layout > Desktop sidebar, to pin LootDrop to the left or right edge and ask Windows to reserve that strip of your selected display. Other maximized apps use the remaining work area. Ordinary windows remain movable, and fullscreen games or Windows system screens can cover the sidebar. This is not a security boundary.
 Choose Current display to capture the display LootDrop is on when docking starts, or choose a specific display. Width choices use logical pixels and may be reduced to leave room for other apps. If the display is unplugged, the primary display is used; if it is too small, docking turns off safely.
 Use the page menu at the top for Discover, collections, Settings, Themes and Help. Platforms & stores expands the filters. The arrow button returns to the normal window; the dash hides to tray. Hiding, minimizing or exiting releases the reservation. Restoring from tray reserves space again if enabled. Docking remembers your preference on this PC; importing a collection cannot enable it.
 No administrator access, new network requests or Windows security changes are needed. Explorer restarts and display/DPI changes trigger a fresh position negotiation. If negotiation fails, LootDrop releases its reservation and returns to a normal window.
 
 ## Settings categories, fonts and rounded controls
 
-Settings branches into General, Startup & tray, Window & layout, Appearance & fonts, Library & backups, Updates and About LootDrop. Pick a category in the left submenu; compact navigation and desktop sidebar mode use a category dropdown. Only the relevant options are shown.
+Settings branches into General, Startup & tray, Window & layout, Appearance & fonts, Library & backups, Updates and About LootDrop. Pick a category in the left submenu; compact navigation and desktop sidebar mode use a category dropdown. Only the relevant options are shown. Each page also shows a short description under its title.
+Resize the navigation by dragging the divider between it and the page, or focus the divider and use the Left and Right arrow keys; the width (160–360 px) is remembered, and Window & layout has Reset navigation width. LootDrop also remembers its window size and position; if that display is no longer connected, it opens on one that is. Turn off Remember window size and position in Window & layout to always open at the default size. The bottom of the navigation shows the installed version.
 Appearance & fonts offers nine bundled choices: Outfit, Space Grotesk, Sora, Inter, Lato, Montserrat, Source Sans 3, IBM Plex Sans and Atkinson Hyperlegible. Select a typeface for an instant preview throughout the interface. The files are bundled inside LootDrop, work offline and are not installed in Windows. The choice stays on this computer and collection imports preserve it. Additional font licenses are available under About. Themes & app icons opens the existing theme page.
 Pill-shaped switches control on/off preferences; rounder checkboxes keep their checkmarks for selections. Click a switch or its label, or focus it and press Space. A visible keyboard focus outline remains available. Low graphics mode disables the new switch animations. Changing fonts or navigating Settings does not enable Windows startup, download updates or turn on desktop docking.
 
@@ -99,4 +101,4 @@ Pill-shaped switches control on/off preferences; rounder checkboxes keep their c
 
 Collection data, cache, themes and backups stay under the version 2 LootDrop local-data folder. The iOS fork and beta have separate projects/data. There is no store login, password storage, cloud sync, automatic claim or diagnostic upload.
 Public HTTPS sites can still be malicious or redirect elsewhere. Inspect the browser's final address and price. Do not disable antivirus or SmartScreen for an unsigned test build.
-If something fails, note the provider message, app version and steps. Review any exported files before sharing them.
+If something fails, note the provider message, app version and steps. Review any exported files before sharing them.

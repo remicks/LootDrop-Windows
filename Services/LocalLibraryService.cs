@@ -141,6 +141,17 @@ public sealed class LibraryState
     public bool DesktopDockRight { get; set; } = true;
     public string DesktopDockMonitor { get; set; } = "";
     public int DesktopDockWidth { get; set; } = 400;
+    // Device-only window and navigation preferences (0.7.16). Unreadable values fall back to
+    // defaults when applied instead of rejecting the library.
+    public double NavigationWidth { get; set; } = 220;
+    public bool RememberWindow { get; set; } = true;
+    public bool ShowTaskbarButton { get; set; } = true;
+    public bool ConfirmExit { get; set; } = false;
+    public int WindowX { get; set; }
+    public int WindowY { get; set; }
+    public int WindowPixelWidth { get; set; }
+    public int WindowPixelHeight { get; set; }
+    public bool WindowMaximized { get; set; }
     public int WindowOpacityPercent { get; set; } = 100;
     public int WallpaperDimPercent { get; set; } = 72;
     public bool LowGraphicsMode { get; set; } = false;
