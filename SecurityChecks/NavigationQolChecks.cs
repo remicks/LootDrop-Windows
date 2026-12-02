@@ -24,6 +24,10 @@ internal static class NavigationQolChecks
         check(WindowPlacement.Fit(new PixelRect(0,0,3000,2000),new[]{primary},minimum)==new PixelRect(0,0,1920,1040),"An oversized remembered window shrinks to the work area");
         check(WindowPlacement.Fit(new PixelRect(10,10,300,200),new[]{primary},minimum)==new PixelRect(10,10,1000,700),"A remembered size below the minimum is enlarged");
         check(WindowPlacement.Fit(new PixelRect(10,10,0,700),new[]{primary},minimum)==null && WindowPlacement.Fit(new PixelRect(10,10,1000,700),Array.Empty<PixelRect>(),minimum)==null,"Empty sizes and missing displays fail safely");
+        var at132=new PixelRect(0,0,1920,1032);
+        check(WindowPlacement.FitDefault(new PixelSize(1690,1122),at132,new PixelSize(1320,924),21)==new PixelRect(115,21,1690,990),"First launch shrinks a too-tall default window to fit above the taskbar and centers it");
+        check(WindowPlacement.FitDefault(new PixelSize(1280,850),new PixelRect(-2560,0,2560,1400),new PixelSize(1000,700),16)==new PixelRect(-1920,275,1280,850),"First launch keeps the default size when it fits and centers it, even on negative coordinates");
+        check(WindowPlacement.FitDefault(new PixelSize(1280,850),new PixelRect(0,0,1024,600),new PixelSize(1000,700),16)==new PixelRect(12,0,1000,600),"First launch never exceeds a work area smaller than the minimum size");
         check(WindowPlacement.IsReachable(new PixelRect(100,100,1280,850),new[]{primary}) && !WindowPlacement.IsReachable(new PixelRect(5000,100,1280,850),new[]{primary}),"Reachability detects a window stranded by a display change");
 
         var none=Array.Empty<string>();

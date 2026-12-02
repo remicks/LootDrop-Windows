@@ -185,12 +185,12 @@ public partial class MainWindow
 
     private void RestoreWindowPlacement()
     {
-        if (!rememberWindow || savedWindowRect is not { } saved) return;
+        if (!rememberWindow || savedWindowRect is not { } saved) { FitDefaultPlacement(); return; }
         // Best effort: a display change or refused placement must never stop LootDrop from opening.
         try
         {
             var minimum = new PixelSize((int)Math.Ceiling(MinWidth * DesktopScaling), (int)Math.Ceiling(MinHeight * DesktopScaling));
-            if (WindowPlacement.Fit(saved, WorkAreas(), minimum) is not { } fitted) return;
+            if (WindowPlacement.Fit(saved, WorkAreas(), minimum) is not { } fitted) { FitDefaultPlacement(); return; }
             var scale = Screens?.ScreenFromBounds(fitted)?.Scaling ?? DesktopScaling;
             if (!(scale > 0)) scale = 1;
             WindowStartupLocation = WindowStartupLocation.Manual;
@@ -201,6 +201,25 @@ public partial class MainWindow
             if (savedWindowMaximized) WindowState = WindowState.Maximized;
         }
         catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"Window placement skipped: {ex.Message}"); }
+    }
+
+    // With nothing remembered (first launch, Remember turned off, or a lost display), open at the default
+    // size shrunk to fit above the taskbar and centered on the primary display.
+    private void FitDefaultPlacement()
+    {
+        try
+        {
+            var screen = Screens?.Primary;
+            if (screen is not { WorkingArea: { Width: > 0, Height: > 0 } area }) return;
+            var scale = screen.Scaling > 0 ? screen.Scaling : 1;
+            PixelSize ToPixels(double w, double h) => new((int)Math.Ceiling(w * scale), (int)Math.Ceiling(h * scale));
+            var fitted = WindowPlacement.FitDefault(ToPixels(Width, Height), area, ToPixels(MinWidth, MinHeight), (int)Math.Round(16 * scale));
+            WindowStartupLocation = WindowStartupLocation.Manual;
+            Position = fitted.Position;
+            Width = fitted.Width / scale;
+            Height = fitted.Height / scale;
+        }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"Default placement skipped: {ex.Message}"); }
     }
 
     private void TrackNormalBounds()

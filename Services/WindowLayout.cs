@@ -45,6 +45,17 @@ public static class WindowPlacement
         return new PixelRect(x, y, width, height);
     }
 
+    /// <summary>
+    /// The first-launch window: the desired size shrunk to fit the work area (minus a small margin, but never
+    /// below the minimum or above the area itself) and centered on it.
+    /// </summary>
+    public static PixelRect FitDefault(PixelSize desired, PixelRect workArea, PixelSize minimum, int margin)
+    {
+        var width = Math.Min(Math.Max(Math.Min(desired.Width, workArea.Width - 2 * margin), minimum.Width), workArea.Width);
+        var height = Math.Min(Math.Max(Math.Min(desired.Height, workArea.Height - 2 * margin), minimum.Height), workArea.Height);
+        return new PixelRect(workArea.X + (workArea.Width - width) / 2, workArea.Y + (workArea.Height - height) / 2, width, height);
+    }
+
     /// <summary>True when enough of the window is on some work area that it can still be grabbed.</summary>
     public static bool IsReachable(PixelRect window, IReadOnlyList<PixelRect> workAreas) =>
         workAreas.Any(area =>
