@@ -43,3 +43,11 @@ This repository contains Windows version 2 only. The beta and iOS fork are maint
 
 
 Release notifications: [Discord announcements](DISCORD-RELEASES.md) wait for uploaded assets and disable all mentions.
+
+## License
+
+Copyright (C) 2026 remicks (Degenerates Inc.)
+
+LootDrop is free, open-source software licensed under the [GNU General Public License v3.0](LICENSE). You may use, study, change and share it. Anyone who distributes a modified version must also make its source available under GPL-3.0. LootDrop is provided without any warranty; see the license for details.
+
+Third-party packages (Avalonia, SkiaSharp, CommunityToolkit.Mvvm) and bundled fonts keep their own licenses. The license covers the code, not the LootDrop or Degenerates Inc. names and artwork; see [artwork provenance](Assets/Branding/PROVENANCE.md). How releases will be signed is described in the [code signing policy](CODE-SIGNING-POLICY.md).
