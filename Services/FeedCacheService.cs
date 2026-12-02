@@ -60,7 +60,7 @@ public sealed class FeedCacheService(string root)
         var game = saved.ToOffer(cached: true, $"OFFLINE CACHE · {snapshot.Source} · Last fetched {snapshot.FetchedAtUtc.ToLocalTime():g} · Refresh required");
         game.LastFetchedUtc = snapshot.FetchedAtUtc;
         // Cache is never authoritative for personal flags or store verification.
-        game.IsWishlisted = false; game.IsClaimed = false; game.IsReportedNotFree = false;
+        game.IsWishlisted = false; game.IsClaimed = false; game.IsReportedNotFree = false; game.PlayStatus = "";
         return game;
     }).ToArray();
 }

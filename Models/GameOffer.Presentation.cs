@@ -62,7 +62,8 @@ public sealed partial class GameOffer
     public void RefreshPresentation() => NotifyPresentation();
     private static readonly string[] PresentationProperties = { nameof(WishlistGlyph), nameof(ClaimedGlyph), nameof(CompactState), nameof(HasAddressWarning), nameof(HasPriceWarning), nameof(HasVerifiedPrice),
         nameof(LinkStatusGlyph), nameof(PriceStatusGlyph), nameof(FreshnessGlyph), nameof(LinkTooltip), nameof(PriceTooltip), nameof(FreshnessTooltip),
-        nameof(DisabledReason), nameof(FeedTimeText), nameof(PriceTimeText), nameof(AddressTimeText), nameof(TimeLeftText), nameof(WorthLine) };
+        nameof(DisabledReason), nameof(FeedTimeText), nameof(PriceTimeText), nameof(AddressTimeText), nameof(TimeLeftText), nameof(WorthLine), nameof(PlayStatusIndex), nameof(PlayStatusName), nameof(IsInstalled),
+        nameof(InstallUri), nameof(ShowPlayRow), nameof(CanPlay), nameof(PlayButtonText), nameof(PlayTooltip), nameof(InstallBadge) };
     private void NotifyPresentation()
     {
         var changed = PropertyChanged;

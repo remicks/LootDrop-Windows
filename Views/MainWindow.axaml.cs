@@ -199,7 +199,7 @@ public partial class MainWindow : Window
             MinimizeToTrayCheck.IsChecked = minimizeToTray;
             CloseToTrayCheck.IsChecked = closeToTray;
             StartWithWindowsCheck.IsChecked = startWithWindows;
-            LoadWindowOptions(state); LoadFeatureOptions(state); LoadGameInfoOptions(state);
+            LoadWindowOptions(state); LoadFeatureOptions(state); LoadGameInfoOptions(state); LoadPlayOptions(state);
 
             if (rememberFiltersOnLaunch)
             {
@@ -222,7 +222,7 @@ public partial class MainWindow : Window
         }
         InitializeIconChoices();
         InitializeSettingsInterface();
-        InitializeWindowOptions(); InitializeFeatures(); InitializeGameInfo();
+        InitializeWindowOptions(); InitializeFeatures(); InitializeGameInfo(); InitializePlay();
         _isReady = true;
         ApplyTheme(themeName, customAccentHex, save: false);
         RefreshSavedThemeList();
@@ -285,7 +285,7 @@ public partial class MainWindow : Window
                 ThemeBackgroundPath = backgroundImagePath,
                 SortIndex = Math.Max(0, SortBox.SelectedIndex)
             };
-            StoreWindowOptions(state); StoreFeatureOptions(state); StoreGameInfoOptions(state);
+            StoreWindowOptions(state); StoreFeatureOptions(state); StoreGameInfoOptions(state); StorePlayOptions(state);
             _library.Save(state);
         }
         catch (Exception ex)
@@ -428,6 +428,7 @@ public partial class MainWindow : Window
                         game.IsWishlisted = saved.IsWishlisted;
                         game.IsClaimed = saved.IsClaimed;
                         game.IsReportedNotFree = saved.IsReportedNotFree;
+                        game.PlayStatus = saved.PlayStatus;
                         _saved[OfferIdentity.Key(game)] = SavedGame.FromOffer(game);
                     }
                     var old = AllOffers.FirstOrDefault(existing => OfferIdentity.Key(existing) == OfferIdentity.Key(game) || (game.ProviderId.Length != 0 && existing.ProviderId.Length == 0 && existing.SourceName == game.SourceName && existing.Id == game.Id && offers.Count(g => g.Id == game.Id) == 1));
@@ -565,6 +566,7 @@ public partial class MainWindow : Window
     private void ApplyFilters()
     {
         if (!_isReady) return;
+        ApplyInstalledGames();
         var search = SearchBox.Text?.Trim() ?? "";
         var results = AllOffers.Where(game =>
             (currentSection == "wishlist" ? game.IsWishlisted :
@@ -1172,6 +1174,7 @@ public partial class MainWindow : Window
         PageDescription.Text = PageDescriptionFor(section);
         if (section == "valuable") SortBox.SelectedIndex = 1;
         if (section == "recent") SortBox.SelectedIndex = 0;
+        OnPlaySectionShown(section);
         ApplyFilters();
         UpdateSelectedButtons();
     }

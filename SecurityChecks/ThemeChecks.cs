@@ -107,6 +107,7 @@ internal static class ThemeChecks
         NavigationQolChecks.RunWindow(check, temporaryRoot, screenshots);
         FeatureChecks080.RunWindow(check, temporaryRoot, screenshots);
         FeatureChecks081.RunWindow(check, temporaryRoot, screenshots);
+        FeatureChecks082.RunWindow(check, temporaryRoot, screenshots);
         OfferInterfaceChecks.RunWindow(check, temporaryRoot, screenshots); StoreSignInChecks.Run(check, temporaryRoot, screenshots); UpdateChecks.RunWindow(check, temporaryRoot, screenshots); AppIconChecks.Run(check, temporaryRoot, screenshots);
     }
 }

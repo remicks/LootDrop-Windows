@@ -68,7 +68,7 @@ public sealed class LocalLibraryService
                     g.Title.Length > 4096 || g.Description.Length > 65536 || g.Platforms.Length > 4096 ||
                     g.OriginalValue < 0 || g.OriginalValue > 1_000_000m ||
                     g.ClaimUrl.Length > 4096 || g.ImageUrl.Length > 4096 || g.SourceName.Length > 128 ||
-                    g.ProviderId == null || g.ProviderId.Length > 2048) ||
+                    g.ProviderId == null || g.ProviderId.Length > 2048 || (g.PlayStatus != null && g.PlayStatus.Length > 32)) ||
                 state.ThemeName == null || state.ThemeName.Length > 64 || !IsHex(state.CustomAccentHex) ||
                 state.CustomThemeBasePreset == null || state.CustomThemeBasePreset.Length > 64 ||
                 state.ThemeBackgroundPath == null || state.ThemeBackgroundPath.Length > 4096 ||
@@ -164,6 +164,8 @@ public sealed class LibraryState
     // 0.8.1 options.
     public bool LookupGameInfo { get; set; } = true;
     public bool HideClaimedInDiscover { get; set; }
+    // 0.8.2 option: read Steam, Epic, GOG Galaxy and Ubisoft Connect install lists.
+    public bool DetectInstalledGames { get; set; } = true;
     public int WindowOpacityPercent { get; set; } = 100;
     public int WallpaperDimPercent { get; set; } = 72;
     public bool LowGraphicsMode { get; set; } = false;
@@ -206,6 +208,8 @@ public sealed class SavedGame
     public bool IsWishlisted { get; set; }
     public bool IsClaimed { get; set; }
     public bool IsReportedNotFree { get; set; }
+    // 0.8.2: your own play status for a claimed game: "", "Playing" or "Finished".
+    public string PlayStatus { get; set; } = "";
 
     public static SavedGame FromOffer(GameOffer offer) => new()
     {
@@ -216,7 +220,7 @@ public sealed class SavedGame
         ImageUrl = offer.ImageUrl, ClaimUrl = offer.ClaimUrl,
         GamerPowerUrl = offer.GamerPowerUrl, Users = offer.Users,
         IsWishlisted = offer.IsWishlisted, IsClaimed = offer.IsClaimed,
-        IsReportedNotFree = offer.IsReportedNotFree
+        IsReportedNotFree = offer.IsReportedNotFree, PlayStatus = offer.PlayStatus
     };
 
     public GameOffer ToOffer(bool cached = false, string? note = null) => new()
@@ -227,7 +231,7 @@ public sealed class SavedGame
         ExpiresAtUtc = ExpiresAtUtc, PublishedAtUtc = PublishedAtUtc,
         ImageUrl = ImageUrl, ClaimUrl = ClaimUrl, GamerPowerUrl = GamerPowerUrl,
         Users = Users, IsWishlisted = IsWishlisted, IsClaimed = IsClaimed,
-        IsReportedNotFree = IsReportedNotFree,
+        IsReportedNotFree = IsReportedNotFree, PlayStatus = GameOffer.NormalizePlayStatus(PlayStatus),
         IsInLiveFeed = false,
         IsCached = cached,
         AvailabilityNote = note ?? "Not in current live feed — saved for your records",

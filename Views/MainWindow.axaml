@@ -476,6 +476,8 @@
                                     Spacing="7"
                                     VerticalAlignment="Center">
 
+                            <Button x:Name="PickGameButton" Content="Pick something to play" Click="PickGame_Click" IsVisible="False" Margin="0,0,8,0"
+                                    ToolTip.Tip="Picks a random claimed game you haven't finished, preferring installed ones, and opens its Details."/>
                             <CheckBox x:Name="HideClaimedCheck" Content="Hide claimed" VerticalAlignment="Center" Margin="0,0,8,0"
                                       ToolTip.Tip="Hide games you've marked as claimed from Discover, Highest Value and Recently Added. Your Claimed Backlog and All Games still show them."/>
                             <TextBlock Text="SORT:"
@@ -541,6 +543,11 @@
                                             </Border>
                                         </Grid>
                                         <TextBlock Text="{Binding WorthLine}" Foreground="{DynamicResource TextAccentBrush}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding OriginalValueText}"/>
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" IsVisible="{Binding ShowPlayRow}">
+                                            <TextBlock Text="{Binding InstallBadge}" Classes="muted" FontSize="11" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding InstallBadge}"/>
+                                            <Button Grid.Column="1" Content="{Binding PlayButtonText}" Tag="{Binding}" Click="Play_Click" IsEnabled="{Binding CanPlay}" Padding="9,4" Margin="0"
+                                                    ToolTip.Tip="{Binding PlayTooltip}" AutomationProperties.Name="{Binding Title, StringFormat='Play or install {0}'}"/>
+                                        </Grid>
                                         <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto,Auto">
                                             <Button Classes="offer-icon" Classes.status-warning="{Binding HasAddressWarning}" Content="{Binding LinkStatusGlyph}" Tag="{Binding}" Click="Details_Click"
                                                     AutomationProperties.Name="Address status; show offer details" AutomationProperties.HelpText="{Binding LinkTooltip}">
@@ -629,6 +636,10 @@
                                        TextWrapping="Wrap" Classes="muted"/>
                             <Button Content="Clear filters (show all)" HorizontalAlignment="Left"
                                     Click="ClearFilters_Click"/>
+                            <CheckBox MinHeight="44" Theme="{StaticResource PreferenceSwitch}" x:Name="DetectInstalledGamesCheck"
+                                      Content="Detect games installed by Steam, Epic, GOG Galaxy and Ubisoft Connect" IsChecked="True" Foreground="{DynamicResource PrimaryTextBrush}"/>
+                            <TextBlock Text="LootDrop reads those launchers' install lists on this PC to show Installed and a Play button on claimed games. Play asks the launcher to start the game; LootDrop never runs game files. Nothing leaves this PC."
+                                       TextWrapping="Wrap" Classes="muted"/>
                             <CheckBox MinHeight="44" Theme="{StaticResource PreferenceSwitch}" x:Name="LookupGameInfoCheck"
                                       Content="Show Steam store info in Details" IsChecked="True" Foreground="{DynamicResource PrimaryTextBrush}"/>
                             <TextBlock Text="When you open Details, LootDrop asks Steam's public store for the game's genres, release date and score, using the game's name. No account is used. Off: Details shows only what the giveaway feed lists."
@@ -1135,6 +1146,12 @@
                             <TextBlock Text="YOUR TRACKING" FontWeight="SemiBold" Foreground="{DynamicResource TextAccentBrush}"/>
                             <Button Content="{Binding WishlistLabel}" Tag="{Binding}" Click="Wishlist_Click" HorizontalAlignment="Stretch"/>
                             <Button Content="{Binding ClaimedLabel}" Tag="{Binding}" Click="MarkClaimed_Click" HorizontalAlignment="Stretch"/>
+                            <StackPanel x:Name="DetailsPlayPanel" Spacing="8" IsVisible="{Binding IsClaimed}">
+                                <TextBlock Text="{Binding InstallBadge}" Classes="muted" TextWrapping="Wrap"/>
+                                <Button x:Name="DetailsPlayButton" Content="{Binding PlayButtonText}" Tag="{Binding}" Click="Play_Click" IsEnabled="{Binding CanPlay}" HorizontalAlignment="Stretch" ToolTip.Tip="{Binding PlayTooltip}"/>
+                                <TextBlock Text="Your play status" Classes="muted"/>
+                                <ComboBox x:Name="PlayStatusBox" HorizontalAlignment="Stretch" AutomationProperties.Name="Your play status"/>
+                            </StackPanel>
                             <Button Content="{Binding ReportLabel}" Tag="{Binding}" Click="ReportNotFree_Click" HorizontalAlignment="Stretch"/>
                             <Button Content="Help with these icons" Click="OfferHelp_Click" HorizontalAlignment="Stretch"/>
                         </StackPanel>

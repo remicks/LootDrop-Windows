@@ -36,7 +36,7 @@ public partial class MainWindow
         {
             var cached = AllOffers.FirstOrDefault(g => OfferIdentity.Key(g) == OfferIdentity.Key(saved));
             if (cached == null) AllOffers.Add(saved.ToOffer());
-            else { cached.IsWishlisted = saved.IsWishlisted; cached.IsClaimed = saved.IsClaimed; cached.IsReportedNotFree = saved.IsReportedNotFree; }
+            else { cached.IsWishlisted = saved.IsWishlisted; cached.IsClaimed = saved.IsClaimed; cached.IsReportedNotFree = saved.IsReportedNotFree; cached.PlayStatus = saved.PlayStatus; }
         }
         UpdateSourceHealth();
     }

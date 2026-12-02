@@ -2,13 +2,14 @@
 
 A Windows desktop app by **Degenerates Inc.** for discovering free-game offers and tracking a local wishlist and claimed collection.
 
-Current version: **0.8.1 — game info, mod links and Hide claimed tester prerelease**. Download published builds from [Releases](https://github.com/remicks/LootDrop-Windows/releases). See [release notes](RELEASE-0.8.1.md), [Help](HELP.md), and the [theme/font security review](SECURITY-THEMES-FONTS-0.7.14.md).
+Current version: **0.8.2 — installed games, Play and play status tester prerelease**. Download published builds from [Releases](https://github.com/remicks/LootDrop-Windows/releases). See [release notes](RELEASE-0.8.2.md), [Help](HELP.md), and the [theme/font security review](SECURITY-THEMES-FONTS-0.7.14.md).
 
 ## Features
 
 - GamerPower, Epic Games and CheapShark feeds, with offline cache and source health.
 - Compact grouped offers, destination previews, price/freshness details and local tracking.
 - Steam store info in Details (genres, release, score) plus look-it-up links to Steam, PCGamingWiki, Nexus Mods, ModDB, HowLongToBeat, SteamDB and gameplay videos; time left on every card and a Hide claimed filter.
+- Installed-game detection for Steam, Epic Games, GOG Galaxy and Ubisoft Connect, with Play buttons that hand off to the launcher, Install in Steam, your own play status and Pick something to play.
 - Official store sign-in shortcuts that open your browser; LootDrop never collects store passwords or browser sessions and does not claim games automatically.
 - Manual GitHub update checks and checksum-verified installer/portable downloads, with no automatic installation.
 - Optional desktop sidebar with Windows-reserved screen space, display/edge selection and a single-column layout.

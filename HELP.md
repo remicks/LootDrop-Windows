@@ -32,6 +32,12 @@ Details now has an About the game section. When you open Details, LootDrop asks 
 Look it up opens the game in your browser on Steam, PCGamingWiki (fixes, settings and performance), Nexus Mods and ModDB (mods), HowLongToBeat, SteamDB (price history) or YouTube (gameplay). LootDrop builds each address itself from the game's name; it never downloads or installs mods.
 Cards show the advertised value with the time left, such as 3 days left or Ends in 5 h. Hide claimed, next to Sort, hides games you've marked claimed from Discover, Highest Value and Recently Added; Claimed Backlog and All Games still show them.
 
+## Installed games, Play and Pick something to play
+
+LootDrop reads the install lists that Steam, Epic Games, GOG Galaxy and Ubisoft Connect keep on this PC. Claimed games that are installed show Installed and the launcher's name on their card and in Details. A Steam claim link matches only that exact Steam app; otherwise the installed game's name must match exactly (spacing, case and symbols are ignored). If two launchers have it, the one from the offer's store is used. Nothing leaves this PC. Turn detection off in Settings > General.
+Play asks the launcher to start the game through the launcher's own link; GOG games open in GOG Galaxy, where you press Play. LootDrop never runs game files itself. Starting a game you haven't begun marks it Playing. A claimed Steam game that isn't installed offers Install in Steam, which opens Steam's install dialog. Other launchers don't offer a dependable link for that, so open them yourself.
+In Details, set your play status: Not started, Playing or Finished. It is saved with your collection. Claimed Backlog has Pick something to play, which opens a random claimed game you haven't finished, preferring installed ones. Claimed Backlog checks the launchers again when you open it.
+
 ## Wishlist, claimed games and not-free reports
 
 ♡ / ♥ adds or removes an offer from your Wishlist. □ / ✓ manually marks it claimed or undoes that mark; LootDrop cannot see your store account. Each button's hover text describes its current action.

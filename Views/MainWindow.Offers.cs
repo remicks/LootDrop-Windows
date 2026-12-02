@@ -30,6 +30,7 @@ public partial class MainWindow
         SidebarPanel.IsEnabled = false;
         MainArea.IsEnabled = false;
         ShowGameInfo(game);
+        ShowPlayControls(game);
         CloseOfferDetailsButton.Focus();
     }
     private void CloseDetails_Click(object? sender, RoutedEventArgs e) => CloseOfferDetails();
