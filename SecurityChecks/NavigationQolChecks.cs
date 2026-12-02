@@ -104,6 +104,8 @@ internal static class NavigationQolChecks
         check(library.Load().ShowTaskbarButton && minimize.IsEnabled && window.ShowInTaskbar,"Showing the taskbar button again restores the minimize choice");
         window.FindControl<CheckBox>("ConfirmExitCheck")!.IsChecked=true; Settle();
         check(library.Load().ConfirmExit,"Ask before quitting is saved");
+        var exitDialog=(Window)typeof(MainWindow).GetMethod("CreateExitDialog",BindingFlags.NonPublic|BindingFlags.Instance)!.Invoke(window,null)!;
+        check(!exitDialog.CanMinimize && !exitDialog.CanMaximize && !exitDialog.CanResize && !exitDialog.ShowInTaskbar && ReferenceEquals(exitDialog.Icon,window.Icon),"Quit confirmation is a plain dialog with the themed icon and no minimize, maximize or taskbar entry");
         window.FindControl<CheckBox>("ConfirmExitCheck")!.IsChecked=false; Settle();
         window.FindControl<CheckBox>("RememberWindowCheck")!.IsChecked=false; Settle();
         var forgotten=library.Load();

@@ -270,9 +270,13 @@ public partial class MainWindow
         else Close();
     }
 
-    private async Task<bool> ConfirmExitAsync()
+    private async Task<bool> ConfirmExitAsync() => await CreateExitDialog().ShowDialog<bool>(this);
+
+    // A plain confirmation: no minimize/maximize, no separate taskbar entry, and the themed LootDrop icon.
+    private Window CreateExitDialog()
     {
         var dialog = new Window { Title = "Quit LootDrop?", Width = 440, Height = 190, CanResize = false,
+            CanMinimize = false, CanMaximize = false, ShowInTaskbar = false, Icon = Icon,
             WindowStartupLocation = WindowStartupLocation.CenterOwner, RequestedThemeVariant = RequestedThemeVariant,
             Background = Resources["AppBackgroundBrush"] as IBrush, Foreground = Resources["PrimaryTextBrush"] as IBrush, FontFamily = FontFamily };
         var quit = new Button { Content = "Quit LootDrop", IsDefault = true };
@@ -285,7 +289,7 @@ public partial class MainWindow
             new TextBlock { Text = "LootDrop will stop checking for offers until you open it again. Your collection is saved on this PC.", TextWrapping = TextWrapping.Wrap },
             new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Children = { cancel, quit } }
         }};
-        return await dialog.ShowDialog<bool>(this);
+        return dialog;
     }
 
     private async void FooterQuit_Click(object? sender, RoutedEventArgs e) => await RequestExitAsync();

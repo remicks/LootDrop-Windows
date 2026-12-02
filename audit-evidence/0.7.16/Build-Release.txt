@@ -1,8 +1,8 @@
   Determining projects to restore...
-  Restored C:\Users\lostj\Documents\Claude\LootDrop\LootDrop.csproj (in 183 ms).
+  Restored C:\Users\lostj\Documents\Claude\LootDrop\LootDrop.csproj (in 667 ms).
   Embedded and verified eight native icon groups; manifest/version preserved.
   LootDrop -> C:\Users\lostj\Documents\Claude\LootDrop\bin\Release\net10.0\win-x64\LootDrop.dll
-  LootDrop -> C:\Users\lostj\Documents\Claude\LootDrop\dist\v2-20261201-181428-22844ccf\publish\
+  LootDrop -> C:\Users\lostj\Documents\Claude\LootDrop\dist\v2-20261201-183523-f496a859\publish\
 Inno Setup 7 Command-Line Compiler
 Copyright (C) 1997-2026 Jordan Russell. All rights reserved.
 Portions Copyright (C) 2000-2026 Martijn Laan. All rights reserved.
@@ -57,12 +57,12 @@ Parsing [Files] section, line 41
 Creating setup files
    Verification successful
    Updating icons (Setup.exe)
-   Compressing: \\?\C:\Users\lostj\Documents\Claude\LootDrop\dist\v2-20261201-181428-22844ccf\publish\LootDrop.exe
+   Compressing: \\?\C:\Users\lostj\Documents\Claude\LootDrop\dist\v2-20261201-183523-f496a859\publish\LootDrop.exe
    Compressing Setup program executable
    Updating version info (Setup.exe)
 
 
-Successful compile (8.875 sec). Resulting Setup program filename is:
-C:\Users\lostj\Documents\Claude\LootDrop\dist\v2-20261201-181428-22844ccf\LootDrop-v2-0.7.16-Setup.exe
-Artifacts: C:\Users\lostj\Documents\Claude\LootDrop\dist\v2-20261201-181428-22844ccf
+Successful compile (8.703 sec). Resulting Setup program filename is:
+C:\Users\lostj\Documents\Claude\LootDrop\dist\v2-20261201-183523-f496a859\LootDrop-v2-0.7.16-Setup.exe
+Artifacts: C:\Users\lostj\Documents\Claude\LootDrop\dist\v2-20261201-183523-f496a859
 Build completed. This is not distribution approval; follow SECURITY-AUDIT.md before sharing.

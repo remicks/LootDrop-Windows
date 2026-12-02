@@ -588,6 +588,7 @@ PASS Each collection page shows its own description under the title
 PASS Hiding the taskbar button is saved and minimizing then always uses the tray
 PASS Showing the taskbar button again restores the minimize choice
 PASS Ask before quitting is saved
+PASS Quit confirmation is a plain dialog with the themed icon and no minimize, maximize or taskbar entry
 PASS Turning off Remember window clears the stored position
 PASS The first refresh only sets the new-offer baseline
 PASS Offers that arrive while LootDrop is hidden mark the tray icon
@@ -783,7 +784,7 @@ PASS Hot Pink: existing shortcut cannot be overwritten
 PASS Royal Gold: real ShellLink stores expected embedded-icon index
 PASS Royal Gold: existing shortcut cannot be overwritten
 PASS Forged shortcut choices cannot write arbitrary names or resource indices
-Completed 767 security regression checks. No app launched, real links fetched, or startup registry changed.
+Completed 768 security regression checks. No app launched, real links fetched, or startup registry changed.
 PASS Windows icon picker enumerates exactly eight icons from EXE
 PASS Midnight Purple: seven native icon resolutions retained
 PASS Midnight Purple: native frame bytes match embedded artwork at index 0
