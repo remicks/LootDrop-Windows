@@ -61,8 +61,8 @@ Wallpaper is optional and copied to the managed local folder. Low graphics mode 
 ## Tray, startup and keyboard access
 
 Settings > Startup & tray controls minimize/close-to-tray behavior. Use Quit at the bottom of the navigation, or the tray menu's Exit, to fully quit. Turn on Ask before quitting for a confirmation first. Turn off Show a taskbar button to keep LootDrop out of the taskbar; minimizing then always goes to the tray. Start with Windows is opt-in and uses this Windows user's startup entry; enabling it does not require administrator access.
-The tray menu offers Show LootDrop, Settings, Check for updates and Exit. Check for updates opens Settings > Updates and runs a check; nothing is downloaded or installed without your choice. A small dot on the tray icon shows status: blue while refreshing, amber when a feed had a problem, green when new offers arrived while LootDrop was hidden. Hover over the icon for details; opening LootDrop clears the green dot.
-F1 opens Help. Tab and Shift+Tab move between controls; Enter/Space activate buttons. Escape closes offer details. Use the visible Details button if hover is inconvenient. Compact sidebar buttons retain hover names.
+Click the tray icon to show or hide LootDrop. Right-click it for Show LootDrop, Settings, Pause auto-refresh, Check for updates and Exit. Check for updates opens Settings > Updates and runs a check; nothing is downloaded or installed without your choice. A small dot on the tray icon shows status: blue while refreshing, amber when a feed had a problem, green when new offers arrived while LootDrop was hidden. Hover over the icon for details; opening LootDrop clears the green dot.
+F1 opens Help. Alt+Left or the mouse Back button returns to the previous page. Tab and Shift+Tab move between controls; Enter/Space activate buttons. Escape closes offer details. Use the visible Details button if hover is inconvenient. Compact sidebar buttons retain hover names.
 
 ## Store sign-in shortcuts and remembered sessions
 
@@ -71,9 +71,10 @@ Use the same browser profile when opening offers. Choose the store's Remember me
 
 ## Checking and downloading app updates
 
-Open Settings and find App updates. Choose Check for updates. Nothing is checked automatically. Enable Include tester prereleases only if you want test builds; the setting starts off each session.
+Open Settings > Updates (or choose Check for updates in the tray menu) and choose Check for updates. Nothing is checked automatically. Enable Include tester prereleases only if you want test builds; the setting starts off each session.
 If a newer supported release exists, read its notes, select the installer or portable ZIP, then choose Download unsigned package and a local folder. Existing files are not overwritten; use another folder if necessary. Cancel stops the transfer.
-The package is saved only after its size and SHA256 match GitHub metadata. A checksum is not a publisher signature or a safety certification. Nothing is launched or installed automatically. Back up your library and close LootDrop before manually updating. Keep antivirus/SmartScreen enabled.
+The package is saved only after its size and SHA256 match GitHub metadata. A checksum is not a publisher signature or a safety certification. Nothing is launched or installed automatically.
+On the installed copy, Install update downloads the installer, checks its SHA-256 and asks you to confirm; LootDrop then closes, installs the update and reopens with your collection and settings. Portable or unzipped copies download the new ZIP instead; extract it over the old copy. Keep antivirus/SmartScreen enabled.
 GitHub receives your network address for checks/downloads; no store credentials or collection data are sent. A GitHub error is shown as a failed check, not a claim that you are up-to-date. Only supported numeric version tags among the 100 recent published releases are considered. The release page remains available if packages are missing or unsupported.
 
 ## App icons and themed desktop shortcuts
@@ -97,8 +98,25 @@ Resize the navigation by dragging the divider between it and the page, or focus 
 Appearance & fonts offers nine bundled choices: Outfit, Space Grotesk, Sora, Inter, Lato, Montserrat, Source Sans 3, IBM Plex Sans and Atkinson Hyperlegible. Select a typeface for an instant preview throughout the interface. The files are bundled inside LootDrop, work offline and are not installed in Windows. The choice stays on this computer and collection imports preserve it. Additional font licenses are available under About. Themes & app icons opens the existing theme page.
 Pill-shaped switches control on/off preferences; rounder checkboxes keep their checkmarks for selections. Click a switch or its label, or focus it and press Space. A visible keyboard focus outline remains available. Low graphics mode disables the new switch animations. Changing fonts or navigating Settings does not enable Windows startup, download updates or turn on desktop docking.
 
+## Auto-refresh, notifications and the show/hide shortcut
+
+LootDrop checks the feeds every 20 minutes by default. Settings > General can change that to 10, 30 or 60 minutes. Pause automatic refresh there, in the tray menu or with the button in the status card; Refresh still works by hand, and a grey dot on the tray icon shows the pause.
+When new free games arrive while LootDrop is in the tray, a small popup appears in the corner of your main display for ten seconds. Click it to open Discover, or turn it off in Settings > General. It never takes focus and waits while a full-screen game, presentation or Focus quiet time is running.
+Settings > Startup & tray has a show/hide shortcut that works from any app: Ctrl+Alt+D by default, or Ctrl+Alt+G, Ctrl+Alt+F, Ctrl+Shift+F10 or None. If another app already uses it, LootDrop tells you; choose another. Only that one key combination is registered with Windows.
+
+## Activity, problem reports and one copy at a time
+
+Settings > Activity & reports lists recent refreshes: when they ran, whether you, startup or the timer started them, how many offers each feed returned, how many were new and which feed failed. Clear activity empties the list.
+If LootDrop hits an unexpected error or stops responding for more than three seconds, it saves a short report there and keeps running where it can. Reports contain the version, Windows version and the error, not your collection, and are never uploaded. Open reports folder to send one to the developer; Delete reports removes them. The 20 newest are kept.
+Only one LootDrop runs for each data folder. Opening it again, from a shortcut or Start, brings the running copy forward instead of starting a second one that could overwrite your collection.
+
+## First-run setup and portable copies
+
+A new LootDrop opens a three-step setup: theme and font, the platforms and stores you play, then tray, startup, notifications and refresh timing. Nothing is saved until Finish; Later asks again next time. Run it again from Settings > General.
+The portable ZIP includes a LootDrop-Data folder. While that folder is next to LootDrop.exe and writable, the portable copy keeps its collection, settings, backups, wallpapers and reports there, so it can run from a USB stick; the status card says Saved with this portable copy. The first time a new portable copy opens on a PC with an installed collection, it offers to copy that collection in. The original is left untouched. Move the LootDrop-Data folder aside to use the normal per-user folder instead. Installed copies always use the per-user folder.
+
 ## Privacy and safe testing
 
-Collection data, cache, themes and backups stay under the version 2 LootDrop local-data folder. The iOS fork and beta have separate projects/data. There is no store login, password storage, cloud sync, automatic claim or diagnostic upload.
+Collection data, cache, themes and backups stay under the version 2 LootDrop local-data folder (or a portable copy's LootDrop-Data folder). The iOS fork and beta have separate projects/data. There is no store login, password storage, cloud sync, automatic claim or diagnostic upload.
 Public HTTPS sites can still be malicious or redirect elsewhere. Inspect the browser's final address and price. Do not disable antivirus or SmartScreen for an unsigned test build.
 If something fails, note the provider message, app version and steps. Review any exported files before sharing them.

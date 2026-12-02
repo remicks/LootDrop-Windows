@@ -2,6 +2,8 @@ using Avalonia;
 using System;
 using System.IO;
 using System.Text.Json;
+using System.Threading.Tasks;
+using LootDrop.Services;
 
 namespace LootDrop;
 
@@ -10,6 +12,15 @@ internal class Program
     [STAThread]
     public static void Main(string[] args)
     {
+        ProblemReporter.Initialize();
+        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+            ProblemReporter.Record("Unexpected error (LootDrop had to close)", e.ExceptionObject as Exception);
+        TaskScheduler.UnobservedTaskException += (_, e) => { ProblemReporter.Record("Unobserved background error", e.Exception); e.SetObserved(); };
+
+        // One LootDrop per data folder: a second launch shows the running copy instead.
+        using var instance = SingleInstance.TryAcquire(AppPaths.DataRoot);
+        if (instance == null) { SingleInstance.SignalExisting(AppPaths.DataRoot); return; }
+        App.Instance = instance;
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
     }
 

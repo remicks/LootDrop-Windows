@@ -230,6 +230,7 @@
 <Button Classes="settings-link" Tag="appearance" Click="SettingsCategory_Click" Content="Appearance &amp; fonts"/>
 <Button Classes="settings-link" Tag="library" Click="SettingsCategory_Click" Content="Library &amp; backups"/>
 <Button Classes="settings-link" Tag="updates" Click="SettingsCategory_Click" Content="Updates"/>
+<Button Classes="settings-link" Tag="activity" Click="SettingsCategory_Click" Content="Activity &amp; reports"/>
 <Button Classes="settings-link" Tag="about" Click="SettingsCategory_Click" Content="About LootDrop"/></StackPanel>
 
                     <Button x:Name="NavThemes" ToolTip.Tip="Themes" Tag="themes"
@@ -255,8 +256,12 @@
                         <TextBlock x:Name="SourceStateText" Text="○ NOT REFRESHED"
                                    Foreground="{DynamicResource MutedTextBrush}"
                                    FontWeight="Bold"/>
-                        <TextBlock Text="SAVED ON THIS PC"
+                        <TextBlock x:Name="DataLocationText" Text="SAVED ON THIS PC"
                                    Classes="muted"/>
+                        <Button x:Name="AutoRefreshToggleButton" Click="AutoRefreshToggle_Click" Padding="6,2" FontSize="11"
+                                HorizontalAlignment="Left" Margin="-4,2,0,0"
+                                ToolTip.Tip="Pause or resume the automatic offer refresh. Refresh still works by hand."
+                                AutomationProperties.Name="Pause or resume automatic refresh"/>
                     </StackPanel>
 
                 </Border>
@@ -607,7 +612,7 @@
                           IsVisible="False" VerticalScrollBarVisibility="Auto">
                 <StackPanel x:Name="SettingsPage" Margin="25" Spacing="18" MaxWidth="900" HorizontalAlignment="Stretch">
                     <TextBlock Text="PREFERENCES" Foreground="{DynamicResource AccentBrightBrush}" FontSize="11" FontWeight="Bold"/>
-                    <ComboBox x:Name="SettingsCategoryBox" IsVisible="False" HorizontalAlignment="Stretch" SelectionChanged="SettingsCategory_Changed" AutomationProperties.Name="Settings category"><ComboBoxItem Content="General"/><ComboBoxItem Content="Startup &amp; tray"/><ComboBoxItem Content="Window &amp; layout"/><ComboBoxItem Content="Appearance &amp; fonts"/><ComboBoxItem Content="Library &amp; backups"/><ComboBoxItem Content="Updates"/><ComboBoxItem Content="About LootDrop"/></ComboBox>
+                    <ComboBox x:Name="SettingsCategoryBox" IsVisible="False" HorizontalAlignment="Stretch" SelectionChanged="SettingsCategory_Changed" AutomationProperties.Name="Settings category"><ComboBoxItem Content="General"/><ComboBoxItem Content="Startup &amp; tray"/><ComboBoxItem Content="Window &amp; layout"/><ComboBoxItem Content="Appearance &amp; fonts"/><ComboBoxItem Content="Library &amp; backups"/><ComboBoxItem Content="Updates"/><ComboBoxItem Content="Activity &amp; reports"/><ComboBoxItem Content="About LootDrop"/></ComboBox>
                     <TextBlock x:Name="SettingsCategoryTitle" Text="General" Classes="heading"/>
                     <TextBlock x:Name="SettingsCategoryDescription" Text="Choose how LootDrop works for you."
                                Classes="muted" TextWrapping="Wrap"/>
@@ -622,6 +627,19 @@
                                        TextWrapping="Wrap" Classes="muted"/>
                             <Button Content="Clear filters (show all)" HorizontalAlignment="Left"
                                     Click="ClearFilters_Click"/>
+                            <TextBlock Text="Automatic refresh" FontSize="16" FontWeight="Bold" Margin="0,8,0,0" Foreground="{DynamicResource TextAccentBrush}"/>
+                            <ComboBox x:Name="AutoRefreshBox" Width="220" HorizontalAlignment="Left" AutomationProperties.Name="Automatic refresh interval">
+                                <ComboBoxItem Content="Every 10 minutes"/><ComboBoxItem Content="Every 20 minutes"/><ComboBoxItem Content="Every 30 minutes"/><ComboBoxItem Content="Every hour"/>
+                            </ComboBox>
+                            <CheckBox MinHeight="44" Theme="{StaticResource PreferenceSwitch}" x:Name="AutoRefreshPausedCheck"
+                                      Content="Pause automatic refresh" Foreground="{DynamicResource PrimaryTextBrush}"/>
+                            <CheckBox MinHeight="44" Theme="{StaticResource PreferenceSwitch}" x:Name="NotifyNewOffersCheck"
+                                      Content="Notify me when new free games arrive while LootDrop is in the tray"
+                                      IsChecked="True" Foreground="{DynamicResource PrimaryTextBrush}"/>
+                            <TextBlock Text="Pausing is also in the tray menu and the status card. Notifications are a small popup in the corner of your main display; they are skipped while a full-screen game, presentation or Focus quiet time is running."
+                                       TextWrapping="Wrap" Classes="muted"/>
+                            <TextBlock Text="First-run setup" FontSize="16" FontWeight="Bold" Margin="0,8,0,0" Foreground="{DynamicResource TextAccentBrush}"/>
+                            <Button x:Name="RunSetupButton" Content="Run setup again…" HorizontalAlignment="Left" Click="RunSetup_Click"/>
                         </StackPanel>
                     </Border>
 
@@ -644,7 +662,10 @@
                             <CheckBox MinHeight="44" Theme="{StaticResource PreferenceSwitch}" x:Name="ConfirmExitCheck"
                                       Content="Ask before quitting LootDrop"
                                       IsChecked="False" Foreground="{DynamicResource PrimaryTextBrush}"/>
-                            <TextBlock Text="Windows startup uses a per-user startup entry; no administrator permission is required. When in the tray, right-click its icon for Show / Settings / Check for updates / Exit. The tray icon shows a small dot while refreshing (blue), when a feed has a problem (amber) or when new offers arrived while LootDrop was hidden (green)."
+                            <TextBlock Text="Show/hide shortcut (works from any app)" Classes="muted"/>
+                            <ComboBox x:Name="ShowHotkeyBox" Width="220" HorizontalAlignment="Left" AutomationProperties.Name="Show or hide shortcut"/>
+                            <TextBlock x:Name="HotkeyStatusText" FontSize="11" TextWrapping="Wrap" Classes="muted"/>
+                            <TextBlock Text="Windows startup uses a per-user startup entry; no administrator permission is required. When in the tray, click its icon to show or hide LootDrop, or right-click it for Show / Settings / Pause auto-refresh / Check for updates / Exit. The tray icon shows a small dot while refreshing (blue), when a feed has a problem (amber) or when new offers arrived while LootDrop was hidden (green)."
                                        TextWrapping="Wrap" Classes="muted"/>
                             <TextBlock x:Name="StartupStatusText" Foreground="{DynamicResource MutedTextBrush}"
                                        FontSize="11" TextWrapping="Wrap"/>
@@ -734,9 +755,36 @@
                             <WrapPanel><Button x:Name="CheckUpdatesButton" Content="Check for updates" Click="CheckUpdates_Click"/><Button x:Name="CancelUpdateButton" Content="Cancel" IsEnabled="False" Click="CancelUpdate_Click"/><Button x:Name="ReleaseNotesButton" Content="View release on GitHub ↗" IsEnabled="False" Click="UpdateReleaseNotes_Click"/></WrapPanel>
                             <TextBlock x:Name="UpdateStatusText" Text="No update check performed this session." TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
                             <ComboBox x:Name="UpdatePackages" HorizontalAlignment="Stretch" PlaceholderText="Available installer or portable package" AutomationProperties.Name="Update package"/>
-                            <Button x:Name="DownloadUpdateButton" Content="Download unsigned package…" IsEnabled="False" HorizontalAlignment="Left" Click="DownloadUpdate_Click"/>
+                            <WrapPanel>
+                                <Button x:Name="InstallUpdateButton" Content="Install update…" IsEnabled="False" Click="InstallUpdate_Click"
+                                        ToolTip.Tip="Downloads the installer, checks its SHA-256, then closes LootDrop, installs the update and reopens it. Asks first."/>
+                                <Button x:Name="DownloadUpdateButton" Content="Download unsigned package…" IsEnabled="False" Click="DownloadUpdate_Click"/>
+                            </WrapPanel>
+                            <TextBlock x:Name="InstallUpdateNote" TextWrapping="Wrap" Classes="muted" FontSize="11"/>
                             <TextBlock Text="Unsigned test builds: a matching SHA256 confirms the download matches GitHub metadata, not that it is safe or signed. Downloads are never launched or installed automatically. Keep Windows security protection enabled." TextWrapping="Wrap" Classes="muted"/>
                             <Expander Header="Release notes" HorizontalAlignment="Stretch"><ScrollViewer MaxHeight="240"><TextBlock x:Name="UpdateNotesText" Margin="12" TextWrapping="Wrap"/></ScrollViewer></Expander>
+                        </StackPanel>
+                    </Border>
+                    <Border x:Name="SettingsActivityPanel" Classes="settings-card" Background="{DynamicResource PanelBrush}">
+                        <StackPanel Spacing="12">
+                            <TextBlock Text="Refresh activity" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource TextAccentBrush}"/>
+                            <TextBlock Text="The latest refreshes on this PC, newest first: when they ran, what started them, how many offers each feed returned and any feed that failed." Classes="muted" TextWrapping="Wrap"/>
+                            <ItemsControl x:Name="ActivityList">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="services:RefreshActivity">
+                                        <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" FontSize="12" Margin="0,0,0,6"/>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock x:Name="ActivityEmptyText" Text="No refreshes recorded yet." Classes="muted"/>
+                            <Button x:Name="ClearActivityButton" Content="Clear activity" HorizontalAlignment="Left" Click="ClearActivity_Click"/>
+                            <TextBlock Text="Problem reports" FontSize="16" FontWeight="Bold" Margin="0,8,0,0" Foreground="{DynamicResource TextAccentBrush}"/>
+                            <TextBlock Text="If LootDrop hits an unexpected error or stops responding for a few seconds, it saves a short report here and keeps running. Reports stay on this PC; send one to the developer if something went wrong. They include the version, Windows version and the error, not your collection." Classes="muted" TextWrapping="Wrap"/>
+                            <TextBlock x:Name="ProblemReportsText" TextWrapping="Wrap"/>
+                            <WrapPanel>
+                                <Button x:Name="OpenReportsButton" Content="Open reports folder" Click="OpenReports_Click"/>
+                                <Button x:Name="DeleteReportsButton" Content="Delete reports" Click="DeleteReports_Click"/>
+                            </WrapPanel>
                         </StackPanel>
                     </Border>
                     <!-- Read-only About section: credits and links will be populated in a future release. -->

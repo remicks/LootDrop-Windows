@@ -17,8 +17,8 @@ public partial class MainWindow
     private string _fontKey = "outfit";
     private string _settingsCategory = "general";
     private bool _updatingFont, _updatingCategory;
-    private static readonly string[] SettingsCategories = { "general", "startup", "layout", "appearance", "library", "updates", "about" };
-    private static readonly string[] SettingsTitles = { "General", "Startup & tray", "Window & layout", "Appearance & fonts", "Library & backups", "Updates", "About LootDrop" };
+    private static readonly string[] SettingsCategories = { "general", "startup", "layout", "appearance", "library", "updates", "activity", "about" };
+    private static readonly string[] SettingsTitles = { "General", "Startup & tray", "Window & layout", "Appearance & fonts", "Library & backups", "Updates", "Activity & reports", "About LootDrop" };
     private void InitializeSettingsInterface()
     {
         _updatingFont = true;
@@ -64,8 +64,9 @@ public partial class MainWindow
         if (index < 0) index = 0;
         _settingsCategory = SettingsCategories[index];
         var panels = new Control[] { SettingsGeneralPanel, SettingsStartupPanel, SettingsDockPanel, SettingsNavigationPanel,
-            SettingsFontPanel, SettingsAppearancePanel, SettingsLibraryPanel, UpdatesPanel, SettingsAboutPanel };
-        var categories = new[] { "general", "startup", "layout", "layout", "appearance", "appearance", "library", "updates", "about" };
+            SettingsFontPanel, SettingsAppearancePanel, SettingsLibraryPanel, UpdatesPanel, SettingsActivityPanel, SettingsAboutPanel };
+        var categories = new[] { "general", "startup", "layout", "layout", "appearance", "appearance", "library", "updates", "activity", "about" };
+        if (SettingsCategories[index] == "activity") RefreshActivityPanel();
         for (var i = 0; i < panels.Length; i++) panels[i].IsVisible = categories[i] == _settingsCategory;
         SettingsCategoryTitle.Text = SettingsTitles[index];
         SettingsCategoryDescription.Text = index switch
@@ -75,7 +76,8 @@ public partial class MainWindow
             2 => "Arrange navigation and reserve desktop space for a compact sidebar.",
             3 => "Make LootDrop feel like yours. Preview fonts instantly, then tune appearance.",
             4 => "Keep your collection backed up and move it between computers.",
-            5 => "Check and download releases when you choose. Installation stays under your control.",
+            5 => "Check, download or install releases when you choose. Nothing installs without your confirmation.",
+            6 => "See recent refreshes and any problem reports saved on this PC.",
             _ => "An independent app by Degenerates Inc."
         };
         _updatingCategory = true;

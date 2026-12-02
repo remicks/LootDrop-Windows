@@ -46,8 +46,16 @@ Name: "{autodesktop}\LootDrop"; Filename: "{app}\{#MyAppExeName}"; Tasks: deskto
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "Launch LootDrop"; Flags: nowait postinstall skipifsilent
+; In-app updates pass /RELAUNCH=1 so the updated LootDrop reopens after a silent install.
+Filename: "{app}\{#MyAppExeName}"; Flags: nowait runasoriginaluser; Check: RelaunchRequested
 
-; User settings and saved game library are intentionally retained after uninstall.
+[Code]
+function RelaunchRequested: Boolean;
+begin
+  Result := ExpandConstant('{param:relaunch|0}') = '1';
+end;
+
+// User settings and saved game library are intentionally retained after uninstall.
 
 
 

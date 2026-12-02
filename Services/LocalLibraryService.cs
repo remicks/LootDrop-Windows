@@ -17,9 +17,11 @@ public sealed class LocalLibraryService
 
     public LocalLibraryService(string? dataDirectory = null)
     {
-        _path = Path.Combine(dataDirectory ?? Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LootDrop"), "library.json");
+        _path = Path.Combine(dataDirectory ?? AppPaths.DataRoot, "library.json");
     }
+
+    /// <summary>True once a library file has been saved; a missing file means this is a first launch.</summary>
+    public bool HasSavedLibrary => File.Exists(_path);
 
     private void CheckPaths()
     {
@@ -152,6 +154,13 @@ public sealed class LibraryState
     public int WindowPixelWidth { get; set; }
     public int WindowPixelHeight { get; set; }
     public bool WindowMaximized { get; set; }
+    // 0.8.0 device preferences. Out-of-range values fall back to defaults when applied.
+    public int AutoRefreshMinutes { get; set; } = 20;
+    public bool AutoRefreshPaused { get; set; }
+    public bool NotifyNewOffers { get; set; } = true;
+    public string ShowHotkey { get; set; } = "Ctrl+Alt+D";
+    // Null in libraries saved before 0.8.0 (setup is then treated as done). False means "Later".
+    public bool? SetupCompleted { get; set; }
     public int WindowOpacityPercent { get; set; } = 100;
     public int WallpaperDimPercent { get; set; } = 72;
     public bool LowGraphicsMode { get; set; } = false;

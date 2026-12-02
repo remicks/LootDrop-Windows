@@ -60,7 +60,7 @@ internal static class NavigationQolChecks
         library.Save(new LibraryState { NavigationWidth=300, Games=new(){ new SavedGame { Id=701,Title="Navigation fixture",IsWishlisted=true,Platforms="PC",ClaimUrl="https://store.epicgames.com/fixture" } } });
         var window=new MainWindow(library,false); window.Show();
         void Settle(){Dispatcher.UIThread.RunJobs();AvaloniaHeadlessPlatform.ForceRenderTimerTick();}
-        void Invoke(string name,params object[] args)=>typeof(MainWindow).GetMethod(name,BindingFlags.NonPublic|BindingFlags.Instance)!.Invoke(window,args);
+        void Invoke(string name,params object?[] args)=>typeof(MainWindow).GetMethod(name,BindingFlags.NonPublic|BindingFlags.Instance)!.Invoke(window,args);
         void Click(string name){window.FindControl<Button>(name)!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Settle();}
         Settle();
         var shell=window.FindControl<Grid>("ShellGrid")!; var splitter=window.FindControl<GridSplitter>("NavigationSplitter")!;
@@ -116,12 +116,12 @@ internal static class NavigationQolChecks
         check(!forgotten.RememberWindow && forgotten.WindowPixelWidth==0 && !forgotten.WindowMaximized,"Turning off Remember window clears the stored position");
         window.FindControl<CheckBox>("RememberWindowCheck")!.IsChecked=true; Settle();
 
-        Invoke("RecordRefreshResult",new[]{"a","b"},Array.Empty<string>());
+        Invoke("RecordRefreshResult",new[]{"a","b"},Array.Empty<string>(),null);
         check(window.TrayStatusLook==TrayLook.Ready,"The first refresh only sets the new-offer baseline");
         window.Hide(); Settle();
-        Invoke("RecordRefreshResult",new[]{"a","b","c","d"},Array.Empty<string>());
+        Invoke("RecordRefreshResult",new[]{"a","b","c","d"},Array.Empty<string>(),new Dictionary<string,string>{["c"]="Game C",["d"]="Game D"});
         check(window.TrayStatusLook==TrayLook.NewOffers && window.TrayStatusTip=="LootDrop • 2 new offers","Offers that arrive while LootDrop is hidden mark the tray icon");
-        Invoke("RecordRefreshResult",new[]{"a","b","c","d"},new[]{"CheapShark"});
+        Invoke("RecordRefreshResult",new[]{"a","b","c","d"},new[]{"CheapShark"},null);
         check(window.TrayStatusLook==TrayLook.FeedProblem && window.TrayStatusTip.Contains("2 new offers") && window.TrayStatusTip.Contains("CheapShark"),"A failed feed is shown in the tray without losing the new-offer count");
         var trays=TrayIcon.GetIcons(Application.Current!);
         check(trays!=null && trays.Count>0 && trays.All(t=>t.Icon!=null && !ReferenceEquals(t.Icon,window.Icon) && t.ToolTipText==window.TrayStatusTip),"The tray icon gets a status badge and the status tooltip");

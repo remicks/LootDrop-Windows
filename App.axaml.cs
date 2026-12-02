@@ -4,6 +4,7 @@ using Avalonia.Platform;
 using System.IO;
 using Avalonia.Controls.ApplicationLifetimes;
 using System;
+using System.Linq;
 using Avalonia.Markup.Xaml;
 using LootDrop.Services;
 using LootDrop.ViewModels;
@@ -85,15 +86,80 @@ public partial class App : Application
 
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
 
+    /// <summary>Set by Program when this process owns the data folder; a second launch asks it to show.</summary>
+    public static SingleInstance? Instance { get; set; }
+
     public override void OnFrameworkInitializationCompleted()
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            _window = new MainWindow { DataContext = new MainViewModel() };
-            desktop.MainWindow = _window;
-            _window.ApplySavedIcon();
+            // Unexpected UI errors are reported and LootDrop keeps running (RMPCS problem reports).
+            Avalonia.Threading.Dispatcher.UIThread.UnhandledException += (_, e) =>
+            {
+                ProblemReporter.Record("Unexpected error", e.Exception);
+                e.Handled = true;
+            };
+            ProblemReporter.StartWatchdog(action => Avalonia.Threading.Dispatcher.UIThread.Post(action), TimeSpan.FromSeconds(3));
+            if (PortableMigration.ShouldOffer(AppPaths.IsPortable, AppPaths.DataRoot, AppPaths.LocalDataRoot))
+                OfferPortableCopy(desktop);
+            else CreateMainWindow(desktop);
         }
         base.OnFrameworkInitializationCompleted();
+    }
+
+    private void CreateMainWindow(IClassicDesktopStyleApplicationLifetime desktop)
+    {
+        _window = new MainWindow { DataContext = new MainViewModel() };
+        desktop.MainWindow = _window;
+        _window.ApplySavedIcon();
+        Instance?.ListenForShowRequests(() => Avalonia.Threading.Dispatcher.UIThread.Post(() => _window?.RestoreFromTray()));
+    }
+
+    // Runs before the main window loads its library, so the copied collection is what it reads.
+    private void OfferPortableCopy(IClassicDesktopStyleApplicationLifetime desktop)
+    {
+        var previousMode = desktop.ShutdownMode;
+        desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        var prompt = new Window { Title = "LootDrop portable copy", Width = 480, Height = 240, CanResize = false, CanMinimize = false, CanMaximize = false,
+            WindowStartupLocation = WindowStartupLocation.CenterScreen, RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Dark };
+        var copy = new Button { Content = "Copy my collection", IsDefault = true };
+        var fresh = new Button { Content = "Start empty", IsCancel = true };
+        var status = new TextBlock { TextWrapping = Avalonia.Media.TextWrapping.Wrap };
+        var started = false;
+        void Continue()
+        {
+            if (started) return; started = true;
+            prompt.Close();
+            CreateMainWindow(desktop);
+            _window!.Show();
+            desktop.ShutdownMode = previousMode;
+        }
+        copy.Click += (_, _) =>
+        {
+            try { PortableMigration.Copy(AppPaths.LocalDataRoot, AppPaths.DataRoot); Continue(); }
+            catch (Exception ex) { status.Text = "The collection could not be copied: " + ex.Message + " Choose Start empty to continue."; copy.IsEnabled = false; }
+        };
+        fresh.Click += (_, _) => Continue();
+        prompt.Closed += (_, _) => { if (!started) { started = true; CreateMainWindow(desktop); _window!.Show(); desktop.ShutdownMode = previousMode; } };
+        prompt.Content = new StackPanel { Margin = new Thickness(20), Spacing = 12, Children =
+        {
+            new TextBlock { Text = "This is a portable copy of LootDrop", FontWeight = Avalonia.Media.FontWeight.Bold, FontSize = 16 },
+            new TextBlock { TextWrapping = Avalonia.Media.TextWrapping.Wrap, Text = "It keeps its data in the LootDrop-Data folder next to LootDrop.exe, so it can run from a USB stick. Copy your collection, themes, backups and settings from this PC into it? The original stays where it is." },
+            new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 12, Children = { fresh, copy } },
+            status
+        }};
+        prompt.Show();
+    }
+
+    private void TrayToggle_Click(object? sender, EventArgs e) => _window?.ToggleFromTray();
+    private void TrayPause_Click(object? sender, EventArgs e) => _window?.ToggleAutoRefreshPause();
+
+    /// <summary>Keeps the tray menu's pause item in step with the setting.</summary>
+    public void SetPauseMenu(bool paused)
+    {
+        foreach (var tray in TrayIcon.GetIcons(this) ?? new TrayIcons())
+            foreach (var item in tray.Menu?.Items.OfType<NativeMenuItem>() ?? Enumerable.Empty<NativeMenuItem>())
+                if (item.Header is "Pause auto-refresh" or "Resume auto-refresh") item.Header = paused ? "Resume auto-refresh" : "Pause auto-refresh";
     }
 
     private void TrayShow_Click(object? sender, EventArgs e) => _window?.RestoreFromTray();

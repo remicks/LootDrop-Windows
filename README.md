@@ -2,7 +2,7 @@
 
 A Windows desktop app by **Degenerates Inc.** for discovering free-game offers and tracking a local wishlist and claimed collection.
 
-Current version: **0.7.17 — first-launch window fit tester prerelease**. Download published builds from [Releases](https://github.com/remicks/LootDrop-Windows/releases). See [release notes](RELEASE-0.7.17.md), [Help](HELP.md), and the [theme/font security review](SECURITY-THEMES-FONTS-0.7.14.md).
+Current version: **0.8.0 — notifications, in-app updates and portable copies tester prerelease**. Download published builds from [Releases](https://github.com/remicks/LootDrop-Windows/releases). See [release notes](RELEASE-0.8.0.md), [Help](HELP.md), and the [theme/font security review](SECURITY-THEMES-FONTS-0.7.14.md).
 
 ## Features
 
@@ -11,6 +11,7 @@ Current version: **0.7.17 — first-launch window fit tester prerelease**. Downl
 - Official store sign-in shortcuts that open your browser; LootDrop never collects store passwords or browser sessions and does not claim games automatically.
 - Manual GitHub update checks and checksum-verified installer/portable downloads, with no automatic installation.
 - Optional desktop sidebar with Windows-reserved screen space, display/edge selection and a single-column layout.
+- New-offer notifications, auto-refresh pause/interval, refresh activity log, local problem reports, one copy at a time, in-app update installation, a global show/hide shortcut, back navigation, first-run setup and portable copies that keep their data with them.
 - Resizable, remembered navigation; remembered window size and position; Sidebar and Quit in the navigation footer; optional taskbar button and quit confirmation; tray update checks and a tray status dot.
 - Eight embedded Windows icon colors, independent icon selection and explicit themed desktop shortcuts.
 - Nine embedded interface fonts, categorized Settings and rounded controls.

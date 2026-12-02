@@ -73,20 +73,22 @@ public static class WindowPlacement
 }
 
 /// <summary>What the tray icon shows (adapted from RMPCS 0.14.11's idle/busy/attention icon).</summary>
-public enum TrayLook { Ready, Refreshing, FeedProblem, NewOffers }
+public enum TrayLook { Ready, Refreshing, FeedProblem, NewOffers, Paused }
 
 public static class TrayStatus
 {
     // A refresh in progress wins. A feed problem is shown before good news so it is never hidden;
-    // the tooltip still lists every state that applies.
-    public static TrayLook For(bool refreshing, int newOffers, IReadOnlyCollection<string> failedFeeds) =>
-        refreshing ? TrayLook.Refreshing : failedFeeds.Count > 0 ? TrayLook.FeedProblem : newOffers > 0 ? TrayLook.NewOffers : TrayLook.Ready;
+    // a pause shows only when nothing else applies (as in RMPCS). The tooltip lists every state that applies.
+    public static TrayLook For(bool refreshing, int newOffers, IReadOnlyCollection<string> failedFeeds, bool paused = false) =>
+        refreshing ? TrayLook.Refreshing : failedFeeds.Count > 0 ? TrayLook.FeedProblem : newOffers > 0 ? TrayLook.NewOffers
+        : paused ? TrayLook.Paused : TrayLook.Ready;
 
-    public static string Tip(bool refreshing, int newOffers, IReadOnlyCollection<string> failedFeeds)
+    public static string Tip(bool refreshing, int newOffers, IReadOnlyCollection<string> failedFeeds, bool paused = false)
     {
         var parts = new List<string>();
         if (refreshing) parts.Add("Refreshing offers");
         if (newOffers > 0) parts.Add(newOffers == 1 ? "1 new offer" : $"{newOffers} new offers");
+        if (paused) parts.Add("Auto-refresh paused");
         if (failedFeeds.Count > 0) parts.Add("Feed problem: " + string.Join(", ", failedFeeds.OrderBy(f => f, StringComparer.Ordinal)));
         if (parts.Count == 0) parts.Add("Ready");
         // Windows truncates tray tooltips at 127 characters.
@@ -100,6 +102,7 @@ public static class TrayStatus
         TrayLook.Refreshing => "#3B82F6",
         TrayLook.FeedProblem => "#F59E0B",
         TrayLook.NewOffers => "#22C55E",
+        TrayLook.Paused => "#9CA3AF",
         _ => null
     };
 }

@@ -43,9 +43,9 @@ internal static class InterfaceChecks
         chooser.SelectedItem=FontCatalog.Choices[0];
         window.FindControl<Button>("NavSettings")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Settle();
         var submenu=window.FindControl<StackPanel>("SettingsSubmenu")!;
-        check(submenu.IsVisible && submenu.Children.OfType<Button>().Count()==7,"Settings branches into seven named categories");
+        check(submenu.IsVisible && submenu.Children.OfType<Button>().Count()==8,"Settings branches into eight named categories");
         check(!window.FindControl<TextBox>("SearchBox")!.IsVisible,"Settings replaces the inactive search box with a readable breadcrumb");
-        var panels=new[]{"SettingsGeneralPanel","SettingsStartupPanel","SettingsDockPanel","SettingsNavigationPanel","SettingsFontPanel","SettingsAppearancePanel","SettingsLibraryPanel","UpdatesPanel","SettingsAboutPanel"};
+        var panels=new[]{"SettingsGeneralPanel","SettingsStartupPanel","SettingsDockPanel","SettingsNavigationPanel","SettingsFontPanel","SettingsAppearancePanel","SettingsLibraryPanel","UpdatesPanel","SettingsActivityPanel","SettingsAboutPanel"};
         foreach(var button in submenu.Children.OfType<Button>())
         {
             button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Settle();

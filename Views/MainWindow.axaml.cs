@@ -75,7 +75,7 @@ public partial class MainWindow : Window
     // An isolated store and disabled background work allow safe headless UI validation.
     public MainWindow(LocalLibraryService library, bool enableBackgroundWork, IReadOnlyList<FeedProvider>? providers = null, UpdateService? updateService = null)
     {
-        _library = library;
+        _library = library; _backgroundWork = enableBackgroundWork; _hadSavedLibrary = library.HasSavedLibrary;
         _cache = new FeedCacheService(library.DataDirectory);
         _providers = providers ?? new FeedProvider[]
         {
@@ -199,7 +199,7 @@ public partial class MainWindow : Window
             MinimizeToTrayCheck.IsChecked = minimizeToTray;
             CloseToTrayCheck.IsChecked = closeToTray;
             StartWithWindowsCheck.IsChecked = startWithWindows;
-            LoadWindowOptions(state);
+            LoadWindowOptions(state); LoadFeatureOptions(state);
 
             if (rememberFiltersOnLaunch)
             {
@@ -222,7 +222,7 @@ public partial class MainWindow : Window
         }
         InitializeIconChoices();
         InitializeSettingsInterface();
-        InitializeWindowOptions();
+        InitializeWindowOptions(); InitializeFeatures();
         _isReady = true;
         ApplyTheme(themeName, customAccentHex, save: false);
         RefreshSavedThemeList();
@@ -248,9 +248,9 @@ public partial class MainWindow : Window
             _ = LoadGiveawaysAsync();
             _autoRefresh.Tick += async (_, _) =>
             {
-                if (!_isLoading) await LoadGiveawaysAsync();
+                if (!_isLoading) { _refreshTrigger = "Automatic"; await LoadGiveawaysAsync(); }
             };
-            _autoRefresh.Start();
+            ApplyAutoRefresh();
         }
         Closed += (_, _) => { _autoRefresh.Stop(); _checksCancellation?.Cancel(); };
     }
@@ -285,7 +285,7 @@ public partial class MainWindow : Window
                 ThemeBackgroundPath = backgroundImagePath,
                 SortIndex = Math.Max(0, SortBox.SelectedIndex)
             };
-            StoreWindowOptions(state);
+            StoreWindowOptions(state); StoreFeatureOptions(state);
             _library.Save(state);
         }
         catch (Exception ex)
@@ -381,6 +381,7 @@ public partial class MainWindow : Window
             var tasks = _providers.Select(p => FetchSafely(p.Fetch, p.Name, token)).ToList();
             var errors = new List<string>();
             var failedSources = new List<string>();
+            var feedResults = new List<FeedResult>();
             var finished = 0;
             var received = 0;
             var liveGames = new List<GameOffer>();
@@ -391,7 +392,7 @@ public partial class MainWindow : Window
                 var (source, offers, error) = await completed;
                 if (token.IsCancellationRequested) return;
                 finished++;
-                if (error.Length != 0) { errors.Add($"{source}: {error}"); failedSources.Add(source); }
+                if (error.Length != 0) { errors.Add($"{source}: {error}"); failedSources.Add(source); feedResults.Add(new FeedResult { Name = source, Error = error.Length > 64 ? error[..64] : error }); }
                 if (error.Length == 0)
                 {
                     var validOffers = offers.Where(g => g.SourceName == source).Take(500).ToArray();
@@ -400,6 +401,7 @@ public partial class MainWindow : Window
                     try { _cache.Save(source, validOffers); }
                     catch { cacheStatus = " · Cache could not be saved"; }
                     _sourceHealth[source] = $"{source}: OK · {validOffers.Length} offers · Last success {DateTime.Now:g}" + cacheStatus;
+                    feedResults.Add(new FeedResult { Name = source, Ok = true, Offers = validOffers.Length });
                     offers = validOffers;
                     // A successful empty feed retires its old cached listings immediately.
                     foreach (var oldCached in AllOffers.Where(g => g.SourceName == source && g.IsCached).ToArray())
@@ -441,7 +443,8 @@ public partial class MainWindow : Window
             }
 
             SaveLibrary();
-            RecordRefreshResult(liveGames.Select(OfferIdentity.Key), failedSources);
+            var added = RecordRefreshResult(liveGames.Select(OfferIdentity.Key), failedSources, liveGames.GroupBy(OfferIdentity.Key).ToDictionary(g => g.Key, g => g.First().Title));
+            RecordActivity(_refreshTrigger, received, added, feedResults);
             if (received == 0)
             {
                 StatusText.Text = errors.Count > 0
@@ -534,7 +537,7 @@ public partial class MainWindow : Window
             if (token.IsCancellationRequested) return;
             ApplyFilters();
             StatusText.Text = $"{games.Count} {(games.Count == 1 ? "offer" : "offers")} checked · Updated {DateTime.Now:t}";
-            ToolTip.SetTip(StatusText, $"{verified} store-confirmed free · {notFree} no longer free/not giveaways · {broken} blocked addresses · {checkedCount} checked. Auto-refresh every 20 minutes. Store checkout still requires your confirmation.");
+            ToolTip.SetTip(StatusText, $"{verified} store-confirmed free · {notFree} no longer free/not giveaways · {broken} blocked addresses · {checkedCount} checked. {AutoRefreshDescription} Store checkout still requires your confirmation.");
         }
         catch (OperationCanceledException) { }
         catch (Exception ex) { Debug.WriteLine($"Validation failed: {ex}"); }
@@ -957,7 +960,7 @@ public partial class MainWindow : Window
             var ext = Path.GetExtension(source.Name).ToLowerInvariant();
             if (ext is not (".png" or ".jpg" or ".jpeg" or ".webp"))
             { BackgroundStatusText.Text = "Choose a PNG, JPG or WebP image."; return; }
-            var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LootDrop", "Backgrounds");
+            var folder = Path.Combine(AppPaths.DataRoot, "Backgrounds");
             var destination = SafeImage.BackgroundPath(Path.Combine(folder, $"theme-background-{Guid.NewGuid():N}{ext}"));
             Directory.CreateDirectory(folder);
             await using (var input = await source.OpenReadAsync())
@@ -1139,7 +1142,7 @@ public partial class MainWindow : Window
                 : "Not-free flag removed; verify the price on the store before claiming.";
         }
     }
-    private async void Refresh_Click(object? sender, RoutedEventArgs e) => await LoadGiveawaysAsync();
+    private async void Refresh_Click(object? sender, RoutedEventArgs e) { _refreshTrigger = "Manual"; await LoadGiveawaysAsync(); }
 
     private void Navigation_Click(object? sender, RoutedEventArgs e)
     {
@@ -1149,6 +1152,7 @@ public partial class MainWindow : Window
     private void NavigateTo(string section)
     {
         CloseOfferDetails();
+        RecordNavigation(currentSection, section);
         currentSection = section;
         UpdateSettingsNavigation();
         UpdateDockNavigation();

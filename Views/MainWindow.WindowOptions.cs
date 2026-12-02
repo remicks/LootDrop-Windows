@@ -331,26 +331,37 @@ public partial class MainWindow
 
     private void SetTrayRefreshing(bool value) { trayRefreshing = value; UpdateTrayStatus(); }
 
-    /// <summary>Records which feeds failed and counts offers that arrived while LootDrop was out of sight.</summary>
-    private void RecordRefreshResult(IEnumerable<string> liveKeys, IReadOnlyCollection<string> failed)
+    /// <summary>
+    /// Records which feeds failed, counts offers that are new since the previous refresh, marks the tray and
+    /// notifies when they arrived while LootDrop was out of sight. Returns the number of new offers.
+    /// </summary>
+    private int RecordRefreshResult(IEnumerable<string> liveKeys, IReadOnlyCollection<string> failed, IReadOnlyDictionary<string, string>? titles)
     {
         failedFeeds = failed.ToArray();
         var keys = liveKeys.ToHashSet(StringComparer.Ordinal);
+        var added = 0;
         if (knownLiveOffers != null)
         {
-            var added = keys.Count(k => !knownLiveOffers.Contains(k));
+            var newKeys = keys.Where(k => !knownLiveOffers.Contains(k)).ToArray();
+            added = newKeys.Length;
             var outOfSight = !IsVisible || !IsActive || WindowState == WindowState.Minimized;
-            if (added > 0 && outOfSight) newOfferCount += added;
+            if (added > 0 && outOfSight)
+            {
+                newOfferCount += added;
+                var names = newKeys.Select(k => titles != null && titles.TryGetValue(k, out var t) ? t : "").Where(t => t.Length > 0).ToArray();
+                if (!IsVisible || WindowState == WindowState.Minimized) NotifyNewOffers(added, names);
+            }
             knownLiveOffers.UnionWith(keys);
         }
         else knownLiveOffers = keys; // The first refresh only sets the baseline.
         UpdateTrayStatus();
+        return added;
     }
 
     private void UpdateTrayStatus()
     {
-        TrayStatusLook = TrayStatus.For(trayRefreshing, newOfferCount, failedFeeds);
-        TrayStatusTip = TrayStatus.Tip(trayRefreshing, newOfferCount, failedFeeds);
+        TrayStatusLook = TrayStatus.For(trayRefreshing, newOfferCount, failedFeeds, autoRefreshPaused);
+        TrayStatusTip = TrayStatus.Tip(trayRefreshing, newOfferCount, failedFeeds, autoRefreshPaused);
         (Application.Current as App)?.SetTrayStatus(TrayStatusLook, TrayStatusTip);
     }
 

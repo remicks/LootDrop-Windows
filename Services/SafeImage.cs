@@ -9,7 +9,7 @@ public static class SafeImage
     public const int MaxBytes = 4 * 1024 * 1024;
     public static string BackgroundPath(string raw)
     {
-        var root = Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.LocalApplicationData), "LootDrop");
+        var root = AppPaths.DataRoot;
         var folder = Path.Combine(root, "Backgrounds");
         var full = Path.GetFullPath(raw);
         if (!string.Equals(Path.GetDirectoryName(full), folder, System.StringComparison.OrdinalIgnoreCase))

@@ -1,0 +1,164 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Threading;
+using LootDrop.Services;
+using LootDrop.Views;
+using System.Reflection;
+
+// 0.8.0: features ported from RMPCS and RustyLlama.
+internal static class FeatureChecks080
+{
+    public static void RunCore(Action<bool,string> check, string root)
+    {
+        // Portable data folder
+        var plain=Path.Combine(root,"portable-plain"); Directory.CreateDirectory(plain);
+        check(AppPaths.Resolve(plain)==(AppPaths.LocalDataRoot,false),"A copy without a LootDrop-Data folder uses the normal per-user data folder");
+        var portable=Path.Combine(root,"portable-copy"); Directory.CreateDirectory(Path.Combine(portable,AppPaths.PortableFolderName));
+        var resolved=AppPaths.Resolve(portable);
+        check(resolved.Portable && resolved.Root==Path.Combine(Path.GetFullPath(portable),AppPaths.PortableFolderName) && !Directory.EnumerateFiles(resolved.Root).Any(),"A writable LootDrop-Data folder switches on portable data and the write test leaves nothing behind");
+        var local=Path.Combine(root,"fake-localappdata");
+        check(AppPaths.IsInstalledCopy(Path.Combine(local,"Programs","LootDrop")+"\\",local) && !AppPaths.IsInstalledCopy(portable,local),"Only the per-user Programs\\LootDrop folder counts as the installed copy");
+
+        var source=Path.Combine(root,"migrate-source"); var target=Path.Combine(root,"migrate-target");
+        Directory.CreateDirectory(Path.Combine(source,"Backgrounds")); Directory.CreateDirectory(target);
+        var wallpaper=Path.Combine(source,"Backgrounds","theme-background-1.png"); File.WriteAllBytes(wallpaper,new byte[]{1,2,3});
+        new LocalLibraryService(source).Save(new LibraryState { ThemeBackgroundPath=wallpaper, WindowPixelWidth=1400, WindowPixelHeight=900, Games=new(){ new SavedGame{Id=9,Title="Carried over",IsWishlisted=true} } });
+        check(PortableMigration.ShouldOffer(true,target,source) && !PortableMigration.ShouldOffer(false,target,source) && !PortableMigration.ShouldOffer(true,source,source),"A new portable copy offers to bring an existing collection, and only then");
+        PortableMigration.Copy(source,target);
+        var copied=new LocalLibraryService(target).Load();
+        check(copied.Games.Single().Title=="Carried over" && copied.SetupCompleted==true && copied.WindowPixelWidth==0,"Portable copy brings the collection, skips setup and leaves window placement behind");
+        check(copied.ThemeBackgroundPath==Path.Combine(target,"Backgrounds","theme-background-1.png") && File.Exists(copied.ThemeBackgroundPath) && File.Exists(wallpaper),"Portable copy moves the wallpaper path into its own folder and keeps the original");
+
+        // Single instance
+        var instanceRoot=Path.Combine(root,"instance-"+Guid.NewGuid().ToString("N"));
+        var first=SingleInstance.TryAcquire(instanceRoot);
+        check(first!=null && OnOtherThread(()=>SingleInstance.TryAcquire(instanceRoot))==null,"A second LootDrop for the same data folder is refused");
+        using(var shown=new ManualResetEventSlim())
+        {
+            first!.ListenForShowRequests(shown.Set);
+            check(OnOtherThread(()=>SingleInstance.SignalExisting(instanceRoot)) && shown.Wait(5000),"The second launch asks the running copy to show itself");
+        }
+        check(SingleInstance.TryAcquire(Path.Combine(root,"other-"+Guid.NewGuid().ToString("N"))) is { } other && OnOtherThread(()=>{other.Dispose();return true;}),"A different data folder (portable copy) can run alongside");
+        first.Dispose();
+        check(OnOtherThread(()=>{using var again=SingleInstance.TryAcquire(instanceRoot);return again!=null;}),"After LootDrop exits a new launch can start normally");
+        check(!SingleInstance.BaseName(@"C:\Users\Someone\Secret").Contains("Someone",StringComparison.OrdinalIgnoreCase) && SingleInstance.BaseName("a")==SingleInstance.BaseName("A"),"Instance names never contain the data path and ignore case");
+
+        // Problem reports
+        var reports=Path.Combine(root,"reports"); ProblemReporter.Initialize(reports);
+        var report=ProblemReporter.Record("Unexpected error",new InvalidOperationException("fixture failure"));
+        var text=report==null?"":File.ReadAllText(report);
+        check(text.Contains("Kind: Unexpected error") && text.Contains("fixture failure") && text.Contains("Version: "+UpdateService.CurrentVersionText),"A problem report records the kind, error and version");
+        for(var i=0;i<25;i++) ProblemReporter.Record("Flood "+i);
+        check(ProblemReporter.List().Count==ProblemReporter.MaxReports,"Only the 20 newest problem reports are kept");
+        check(ProblemReporter.Record("bad\u0007kind")!=null && File.ReadAllText(ProblemReporter.List()[0].FullName).Contains("Kind: bad kind"),"Control characters are removed from reports");
+        check(ProblemReporter.DeleteAll()==ProblemReporter.MaxReports && ProblemReporter.List().Count==0,"Delete reports removes every saved report");
+
+        // Activity log
+        var activity=new ActivityLogService(Path.Combine(root,"activity"));
+        for(var i=0;i<105;i++) activity.Add(new RefreshActivity{StartedUtc=new DateTime(2026,12,1,0,0,0,DateTimeKind.Utc).AddMinutes(i),Trigger="Automatic",Offers=i,Feeds=new(){new FeedResult{Name="GamerPower",Ok=true,Offers=i}}});
+        var entries=activity.Load();
+        check(entries.Count==ActivityLogService.MaxEntries && entries[0].Offers==104,"The activity log keeps the 100 newest refreshes, newest first");
+        var line=new RefreshActivity{StartedUtc=DateTime.UtcNow,Trigger="Manual",Offers=5,NewOffers=2,Feeds=new(){new FeedResult{Name="Epic Games",Ok=true,Offers=3},new FeedResult{Name="CheapShark",Error="timed out"}}}.Summary;
+        check(line.Contains("Manual") && line.Contains("2 new") && line.Contains("Epic Games 3") && line.Contains("CheapShark failed (timed out)"),"Activity lines show trigger, new offers and each feed's result");
+        File.WriteAllText(Path.Combine(root,"activity","refresh-activity.json"),"{broken");
+        check(activity.Load().Count==0,"An unreadable activity log starts again instead of failing");
+
+        // Shortcut, notifications, tray
+        check(GlobalHotkey.Resolve("unknown").Text=="Ctrl+Alt+D" && GlobalHotkey.Resolve("none").VirtualKey==0,"Unknown shortcuts fall back to Ctrl+Alt+D and None turns it off");
+        check(GlobalHotkey.Choices.Select(c=>c.Text).Distinct().Count()==GlobalHotkey.Choices.Count && GlobalHotkey.Choices.All(c=>c.Text is not ("Ctrl+Alt+L" or "Ctrl+Alt+O")) && GlobalHotkey.Choices.Skip(1).All(c=>(c.Modifiers&0x3)!=0),"Shortcut choices avoid RustyLlama's and RMPCS's and always use Ctrl or Alt");
+        check(QuietTime.ShouldNotify(5) && new[]{1,2,3,4,6,7}.All(s=>!QuietTime.ShouldNotify(s)),"Notifications wait while a full-screen game, presentation or quiet time is running");
+        check(NotificationWindow.Headline(1)=="1 new free game" && NotificationWindow.Body(new[]{"A","B","C","D"},6)=="A\nB\nC\n+3 more","Notification text names up to three games and counts the rest");
+        var none=Array.Empty<string>();
+        check(TrayStatus.For(false,0,none,true)==TrayLook.Paused && TrayStatus.For(false,0,new[]{"Epic Games"},true)==TrayLook.FeedProblem && TrayStatus.Tip(false,0,none,true)=="LootDrop • Auto-refresh paused","A pause shows in the tray without hiding a feed problem");
+        check(MainWindow.InstallerArguments.SequenceEqual(new[]{"/SILENT","/SUPPRESSMSGBOXES","/NORESTART","/CLOSEAPPLICATIONS","/RELAUNCH=1"}),"In-app installs use fixed installer switches that reopen LootDrop afterwards");
+        var iss=File.ReadAllText(Path.Combine(FindRepo(),"LootDrop-Installer.iss"));
+        check(iss.Contains("Check: RelaunchRequested") && iss.Contains("{param:relaunch|0}"),"The installer reopens LootDrop only when asked with /RELAUNCH=1");
+        var build=File.ReadAllText(Path.Combine(FindRepo(),"Build-Tester-Releases.ps1"));
+        check(build.Contains("'LootDrop-Data/README.txt'") && build.IndexOf("LootDrop-Data",StringComparison.Ordinal)>build.IndexOf("CreateFromDirectory",StringComparison.Ordinal),"Only the portable ZIP gets the LootDrop-Data folder");
+
+        var defaults=new LibraryState();
+        check(defaults.AutoRefreshMinutes==20 && !defaults.AutoRefreshPaused && defaults.NotifyNewOffers && defaults.ShowHotkey=="Ctrl+Alt+D" && defaults.SetupCompleted==null,"New 0.8.0 options default sensibly and older libraries skip setup");
+    }
+
+    // A real thread: a blocked Task can run inline on the waiting thread, which already owns the mutex.
+    private static T OnOtherThread<T>(Func<T> work){T result=default!;Exception? error=null;var t=new Thread(()=>{try{result=work();}catch(Exception ex){error=ex;}});t.Start();t.Join();if(error!=null)throw error;return result;}
+
+    private static string FindRepo()
+    {
+        var dir=new DirectoryInfo(AppContext.BaseDirectory);
+        while(dir!=null && !File.Exists(Path.Combine(dir.FullName,"LootDrop-Installer.iss"))) dir=dir.Parent;
+        return dir?.FullName ?? throw new DirectoryNotFoundException("Repository root not found.");
+    }
+
+    public static void RunWindow(Action<bool,string> check,string root,bool screenshots)
+    {
+        var library=new LocalLibraryService(Path.Combine(root,"features-window"));
+        library.Save(new LibraryState { Games=new(){ new SavedGame { Id=801,Title="Feature fixture",IsWishlisted=true,Platforms="PC",ClaimUrl="https://store.epicgames.com/fixture" } } });
+        var window=new MainWindow(library,false); window.Show();
+        void Settle(){Dispatcher.UIThread.RunJobs();AvaloniaHeadlessPlatform.ForceRenderTimerTick();}
+        object? Invoke(string name,params object?[] args)=>typeof(MainWindow).GetMethod(name,BindingFlags.NonPublic|BindingFlags.Instance)!.Invoke(window,args);
+        void Click(string name){window.FindControl<Button>(name)!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Settle();}
+        string Title()=>window.FindControl<TextBlock>("PageTitle")!.Text ?? "";
+        Settle();
+
+        check(!(bool)typeof(MainWindow).GetProperty("NeedsSetup",BindingFlags.NonPublic|BindingFlags.Instance)!.GetValue(window)!,"An existing library from before 0.8.0 does not get the setup wizard");
+        var fresh=new MainWindow(new LocalLibraryService(Path.Combine(root,"features-fresh")),false);
+        check((bool)typeof(MainWindow).GetProperty("NeedsSetup",BindingFlags.NonPublic|BindingFlags.Instance)!.GetValue(fresh)!,"A brand-new library gets the setup wizard");
+        fresh.AllowExit(); fresh.Close();
+
+        Click("NavWishlist"); Click("NavClaimed"); Click("NavAll");
+        check(window.GoBack() && Title()=="Claimed Backlog" && window.GoBack() && Title()=="My Wishlist","Back returns through visited pages");
+        window.KeyPress(Key.Left,RawInputModifiers.Alt,PhysicalKey.ArrowLeft,null); window.KeyRelease(Key.Left,RawInputModifiers.Alt,PhysicalKey.ArrowLeft,null); Settle();
+        check(Title()=="Discover Free Games" && !window.GoBack(),"Alt+Left goes back, and Back stops at the first page");
+
+        var toggle=window.FindControl<Button>("AutoRefreshToggleButton")!;
+        check((toggle.Content as string ?? "").Contains("20 min"),"The status card shows the refresh interval");
+        Click("AutoRefreshToggleButton");
+        check(library.Load().AutoRefreshPaused && (toggle.Content as string ?? "").StartsWith("Paused · Resume") && window.TrayStatusLook==TrayLook.Paused && window.FindControl<CheckBox>("AutoRefreshPausedCheck")!.IsChecked==true,"Pausing auto-refresh is saved, shown in Settings and marks the tray");
+        Click("AutoRefreshToggleButton");
+        check(!library.Load().AutoRefreshPaused && window.TrayStatusLook==TrayLook.Ready,"Resuming auto-refresh clears the pause");
+        window.FindControl<ComboBox>("AutoRefreshBox")!.SelectedIndex=3; Settle();
+        check(library.Load().AutoRefreshMinutes==60 && (toggle.Content as string ?? "").Contains("hourly"),"The refresh interval is saved");
+        window.FindControl<ComboBox>("AutoRefreshBox")!.SelectedIndex=1; Settle();
+
+        var hotkeys=window.FindControl<ComboBox>("ShowHotkeyBox")!;
+        check(hotkeys.ItemCount==GlobalHotkey.Choices.Count && (hotkeys.SelectedItem as HotkeyChoice)?.Text=="Ctrl+Alt+D","Settings lists the show/hide shortcut, Ctrl+Alt+D by default");
+        hotkeys.SelectedItem=GlobalHotkey.Choices[0]; Settle();
+        check(library.Load().ShowHotkey=="None","Turning the shortcut off is saved");
+
+        Invoke("RecordRefreshResult",new[]{"a"},Array.Empty<string>(),null);
+        window.Hide(); Settle();
+        Invoke("RecordRefreshResult",new[]{"a","b","c"},Array.Empty<string>(),new Dictionary<string,string>{["b"]="Game B",["c"]="Game C"});
+        check(window.LastNotification=="2 new free games\nGame B\nGame C","New offers found while hidden produce a notification naming them");
+        window.FindControl<CheckBox>("NotifyNewOffersCheck")!.IsChecked=false; Settle();
+        Invoke("RecordRefreshResult",new[]{"a","b","c","d"},Array.Empty<string>(),new Dictionary<string,string>{["d"]="Game D"});
+        check(!library.Load().NotifyNewOffers && window.LastNotification!.Contains("Game C") && !window.LastNotification.Contains("Game D"),"With notifications off, new offers only mark the tray");
+        window.FindControl<CheckBox>("NotifyNewOffersCheck")!.IsChecked=true;
+        window.ToggleFromTray(); Settle();
+        check(window.IsVisible,"Clicking the tray icon brings a hidden LootDrop back");
+
+        Invoke("RecordActivity","Manual",3,1,new[]{new FeedResult{Name="GamerPower",Ok=true,Offers=3}});
+        Click("NavSettings");
+        window.FindControl<StackPanel>("SettingsSubmenu")!.Children.OfType<Button>().Single(b=>b.Tag as string=="activity").RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); Settle();
+        var list=window.FindControl<ItemsControl>("ActivityList")!;
+        check(window.FindControl<Border>("SettingsActivityPanel")!.IsVisible && list.ItemCount==1 && !window.FindControl<TextBlock>("ActivityEmptyText")!.IsVisible,"Activity & reports lists recorded refreshes");
+        Click("ClearActivityButton");
+        check(list.ItemCount==0 && window.FindControl<TextBlock>("ActivityEmptyText")!.IsVisible,"Clear activity empties the log");
+        check(!window.FindControl<Button>("InstallUpdateButton")!.IsEnabled && (window.FindControl<TextBlock>("InstallUpdateNote")!.Text ?? "").Contains("portable or unzipped"),"Install update stays off without an update, and unzipped copies are told to download instead");
+
+        var wizard=new SetupWizardWindow(new SetupChoices("Purple","outfit",Array.Empty<string>(),Array.Empty<string>(),true,false,false,true,20),window.Resources,window.FontFamily,window.Icon);
+        check(wizard.Page==0 && !wizard.BackButton.IsEnabled && wizard.NextButton.Content as string=="Next","Setup starts on step one");
+        wizard.ThemeBox.SelectedItem="Gold"; wizard.PlatformChecks.Single(c=>c.Tag as string=="PC").IsChecked=true; wizard.StoreChecks.Single(c=>c.Tag as string=="GOG").IsChecked=true;
+        wizard.CloseCheck.IsChecked=true; wizard.RefreshBox.SelectedIndex=2; wizard.GoTo(2);
+        check(wizard.NextButton.Content as string=="Finish" && wizard.BackButton.IsEnabled,"The last setup step offers Finish");
+        Invoke("ApplySetupChoices",wizard.Collect());
+        var applied=library.Load();
+        check(applied.SetupCompleted==true && applied.ThemeName=="Gold" && applied.SelectedPlatforms.SequenceEqual(new[]{"PC"}) && applied.SelectedStores.SequenceEqual(new[]{"GOG"}) && applied.RememberFiltersOnLaunch && applied.CloseToTray && applied.AutoRefreshMinutes==30 && !applied.StartWithWindows,"Finishing setup applies and saves every choice without touching Windows startup in tests");
+
+        if(screenshots){ using var frame=window.CaptureRenderedFrame(); frame!.Save(Path.Combine(AppContext.BaseDirectory,"theme-screenshots","Activity-0.8.0.png"),new Avalonia.Media.Imaging.PngBitmapEncoderOptions()); }
+        window.AllowExit(); window.Close(); Settle();
+    }
+}

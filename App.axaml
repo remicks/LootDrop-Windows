@@ -7,11 +7,12 @@
 
     <TrayIcon.Icons>
         <TrayIcons>
-            <TrayIcon Icon="/Assets/lootdrop-purple.ico" ToolTipText="LootDrop — Free Game Hunter" Clicked="TrayShow_Click">
+            <TrayIcon Icon="/Assets/lootdrop-purple.ico" ToolTipText="LootDrop — Free Game Hunter" Clicked="TrayToggle_Click">
                 <TrayIcon.Menu>
                     <NativeMenu>
                         <NativeMenuItem Header="Show LootDrop" Click="TrayShow_Click"/>
                         <NativeMenuItem Header="Settings" Click="TraySettings_Click"/>
+                        <NativeMenuItem Header="Pause auto-refresh" Click="TrayPause_Click"/>
                         <NativeMenuItemSeparator/>
                         <NativeMenuItem Header="Check for updates" Click="TrayCheckUpdates_Click"/>
                         <NativeMenuItem Header="Exit LootDrop" Click="TrayExit_Click"/>

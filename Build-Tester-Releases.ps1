@@ -64,6 +64,14 @@ Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'SECURITY-THEMES-FONTS-0.7.14.md
 if ($Target -in @('All','Portable')) {
     $portable = Join-Path $run $portableName
     [IO.Compression.ZipFile]::CreateFromDirectory($publish, $portable, [IO.Compression.CompressionLevel]::SmallestSize, $false)
+    # Only the portable ZIP gets the LootDrop-Data folder that switches on portable data (never the installer).
+    $zip = [IO.Compression.ZipFile]::Open($portable, [IO.Compression.ZipArchiveMode]::Update)
+    try {
+        $entry = $zip.CreateEntry('LootDrop-Data/README.txt', [IO.Compression.CompressionLevel]::SmallestSize)
+        $writer = [IO.StreamWriter]::new($entry.Open(), [Text.UTF8Encoding]::new($false))
+        try { $writer.Write("LootDrop keeps this portable copy's collection, settings, backups and reports in this folder.`r`nKeep it next to LootDrop.exe. To use the normal per-user data folder instead, move this folder somewhere else first (it holds your collection).`r`n") }
+        finally { $writer.Dispose() }
+    } finally { $zip.Dispose() }
 }
 if ($Target -in @('All','Installer')) {
     & $iscc "/O$run" "/DPublishDir=$publish" "/DMyAppVersion=$version" (Join-Path $PSScriptRoot 'LootDrop-Installer.iss')

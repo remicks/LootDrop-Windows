@@ -26,7 +26,7 @@ public partial class MainWindow
     }
     private void ClearUpdateResult()
     {
-        _availableUpdate=null;UpdatePackages.ItemsSource=null;UpdateNotesText.Text="";DownloadUpdateButton.IsEnabled=false;ReleaseNotesButton.IsEnabled=false;
+        _availableUpdate=null;UpdatePackages.ItemsSource=null;UpdateNotesText.Text="";DownloadUpdateButton.IsEnabled=false;ReleaseNotesButton.IsEnabled=false;InstallUpdateButton.IsEnabled=false;
     }
     public async Task CheckForUpdatesAsync()
     {
@@ -49,7 +49,7 @@ public partial class MainWindow
         }
         catch(OperationCanceledException){ClearUpdateResult();UpdateStatusText.Text="Update check cancelled or timed out. Try again when connected.";}
         catch(Exception){ClearUpdateResult();UpdateStatusText.Text="Could not check updates. GitHub may be unavailable, rate-limited, or returned unsupported data. Try again later.";}
-        finally{_updateWork.Dispose();_updateWork=null;CheckUpdatesButton.IsEnabled=true;IncludePrereleasesCheck.IsEnabled=true;CancelUpdateButton.IsEnabled=false;}
+        finally{_updateWork.Dispose();_updateWork=null;CheckUpdatesButton.IsEnabled=true;IncludePrereleasesCheck.IsEnabled=true;CancelUpdateButton.IsEnabled=false;RefreshInstallAvailability();}
     }
     private async void CheckUpdates_Click(object? sender,RoutedEventArgs e)=>await CheckForUpdatesAsync();
     private void CancelUpdate_Click(object? sender,RoutedEventArgs e)=>_updateWork?.Cancel();
@@ -70,7 +70,7 @@ public partial class MainWindow
         }
         catch(OperationCanceledException){UpdateStatusText.Text="Download cancelled or timed out. The incomplete file was removed.";}
         catch(Exception){UpdateStatusText.Text="Download failed. Choose a writable local folder without an existing copy; check your connection and try again. Integrity failures are never installed.";}
-        finally{_updateWork.Dispose();_updateWork=null;CheckUpdatesButton.IsEnabled=true;IncludePrereleasesCheck.IsEnabled=true;CancelUpdateButton.IsEnabled=false;DownloadUpdateButton.IsEnabled=_availableUpdate==release && release.Assets.Count>0;}
+        finally{_updateWork.Dispose();_updateWork=null;CheckUpdatesButton.IsEnabled=true;IncludePrereleasesCheck.IsEnabled=true;CancelUpdateButton.IsEnabled=false;DownloadUpdateButton.IsEnabled=_availableUpdate==release && release.Assets.Count>0;RefreshInstallAvailability();}
     }
     private void UpdateReleaseNotes_Click(object? sender,RoutedEventArgs e)
     {
