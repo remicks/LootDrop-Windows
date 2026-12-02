@@ -1,0 +1,71 @@
+  Determining projects to restore...
+  Restored C:\Users\lostj\Documents\Claude\LootDrop\LootDrop.csproj (in 171 ms).
+C:\Users\lostj\Documents\Claude\LootDrop\Services\SingleInstance.cs(46,32): warning CA1416: This call site is reachable on all platforms. 'EventWaitHandle.OpenExisting(string)' is only supported on: 'windows'. (https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca1416) [C:\Users\lostj\Documents\Claude\LootDrop\LootDrop.csproj]
+  Embedded and verified eight native icon groups; manifest/version preserved.
+  LootDrop -> C:\Users\lostj\Documents\Claude\LootDrop\bin\Release\net10.0\win-x64\LootDrop.dll
+  LootDrop -> C:\Users\lostj\Documents\Claude\LootDrop\dist\v2-20261202-170145-cf78d1c4\publish\
+Inno Setup 7 Command-Line Compiler
+Copyright (C) 1997-2026 Jordan Russell. All rights reserved.
+Portions Copyright (C) 2000-2026 Martijn Laan. All rights reserved.
+Portions Copyright (C) 2001-2004 Alex Yackimoff. All rights reserved.
+https://www.innosetup.com
+
+Compiler engine version: Inno Setup 7.1.1
+Non-commercial use only
+
+Preprocessing
+   Reading file: C:\Program Files\Inno Setup 7\ISPPBuiltins.iss
+Parsing [Setup] section, line 13
+Parsing [Setup] section, line 14
+Parsing [Setup] section, line 15
+Parsing [Setup] section, line 16
+Parsing [Setup] section, line 17
+Parsing [Setup] section, line 18
+Parsing [Setup] section, line 19
+Parsing [Setup] section, line 20
+Parsing [Setup] section, line 21
+Parsing [Setup] section, line 23
+Parsing [Setup] section, line 24
+Parsing [Setup] section, line 25
+Parsing [Setup] section, line 26
+Parsing [Setup] section, line 27
+Parsing [Setup] section, line 28
+Parsing [Setup] section, line 29
+Parsing [Setup] section, line 30
+Parsing [Setup] section, line 31
+Parsing [Setup] section, line 32
+Reading file (WizardImageFile)
+Reading file (WizardSmallImageFile)
+Preparing Setup program executable
+   Verification successful
+   Updating icons (Setup.e32)
+   Updating version info (Setup.e32)
+Determining language code pages
+Parsing [Languages] section, line 35
+   Reading file: C:\Program Files\Inno Setup 7\Default.isl
+   Messages in script file
+Reading default messages from Default.isl
+Parsing [Languages] section, line 35
+   Reading file: C:\Program Files\Inno Setup 7\Default.isl
+Parsing [LangOptions], [Messages], and [CustomMessages] sections
+   Messages in script file
+Reading [Code] section
+Parsing [Tasks] section, line 38
+Parsing [Icons] section, line 44
+Parsing [Icons] section, line 45
+Parsing [Run] section, line 48
+Parsing [Run] section, line 50
+Parsing [Files] section, line 41
+Compiling [Code] section
+Creating setup files
+   Verification successful
+   Updating icons (Setup.exe)
+   Compressing: \\?\C:\Users\lostj\Documents\Claude\LootDrop\dist\v2-20261202-170145-cf78d1c4\publish\LootDrop.exe
+   Compressing Setup program executable
+   Updating version info (Setup.exe)
+
+
+Successful compile (8.734 sec). Resulting Setup program filename is:
+C:\Users\lostj\Documents\Claude\LootDrop\dist\v2-20261202-170145-cf78d1c4\LootDrop-v2-0.8.1-Setup.exe
+Artifacts: C:\Users\lostj\Documents\Claude\LootDrop\dist\v2-20261202-170145-cf78d1c4
+Build completed. This is not distribution approval; follow SECURITY-AUDIT.md before sharing.

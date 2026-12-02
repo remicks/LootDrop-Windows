@@ -16,6 +16,19 @@ public sealed partial class GameOffer
     public string DestinationHost => UrlSafety.TryHttps(ClaimUrl, out var uri) ? uri.IdnHost : "Unsupported address";
     public string DisplayClaimUrl => UrlSafety.TryHttps(ClaimUrl, out var uri) ? uri.AbsoluteUri : "Address blocked: a supported HTTPS destination is required.";
     public string ValueSummary => OriginalValue > 0 ? $"{OriginalValue:C2} value" : "Advertised free";
+    /// <summary>Time left on the listed offer, for the card and Details: "3 days left", "Ends in 5 h", "Ended".</summary>
+    public string TimeLeftText => TimeLeft(ExpiresAtUtc, DateTime.UtcNow);
+    public static string TimeLeft(DateTime? expiresUtc, DateTime nowUtc)
+    {
+        if (expiresUtc is not { } end) return "No end date listed";
+        var left = end - nowUtc;
+        if (left <= TimeSpan.Zero) return "Ended";
+        if (left < TimeSpan.FromHours(1)) return "Ends within the hour";
+        if (left < TimeSpan.FromHours(24)) return $"Ends in {(int)Math.Ceiling(left.TotalHours)} h";
+        var days = (int)Math.Floor(left.TotalDays);
+        return days == 1 ? "1 day left" : $"{days} days left";
+    }
+    public string WorthLine => ValueSummary + " · " + TimeLeftText;
     public string DescriptionPreview => Description.Length > 220 ? Description[..220] + "…" : Description;
     public string TitleTooltip => (Title.Length > 160 ? Title[..160] + "…" : Title) + "\n\n" + DescriptionPreview + "\n\nClick Details for the full offer.";
     public string OriginTooltip => (PlatformStore.Length > 240 ? PlatformStore[..240] + "…" : PlatformStore) + "\n" + ClaimRouteNotice;
@@ -49,7 +62,7 @@ public sealed partial class GameOffer
     public void RefreshPresentation() => NotifyPresentation();
     private static readonly string[] PresentationProperties = { nameof(WishlistGlyph), nameof(ClaimedGlyph), nameof(CompactState), nameof(HasAddressWarning), nameof(HasPriceWarning), nameof(HasVerifiedPrice),
         nameof(LinkStatusGlyph), nameof(PriceStatusGlyph), nameof(FreshnessGlyph), nameof(LinkTooltip), nameof(PriceTooltip), nameof(FreshnessTooltip),
-        nameof(DisabledReason), nameof(FeedTimeText), nameof(PriceTimeText), nameof(AddressTimeText) };
+        nameof(DisabledReason), nameof(FeedTimeText), nameof(PriceTimeText), nameof(AddressTimeText), nameof(TimeLeftText), nameof(WorthLine) };
     private void NotifyPresentation()
     {
         var changed = PropertyChanged;

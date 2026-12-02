@@ -1,0 +1,35 @@
+Γ£ö published prereleases and public releases are both eligible (19.4088ms)
+Γ£ö drafts, missing packages, zero-size uploads and absent digests are not announced (0.1015ms)
+Γ£ö unfinished optional assets also prevent announcing (0.0484ms)
+Γ£ö duplicate asset names and foreign release/download URLs are rejected (0.2082ms)
+Γ£ö unsafe tags cannot inject paths or unexpected package names (0.2498ms)
+Γ£ö waits for a full quiet period, not just an uploaded first response (0.1819ms)
+Γ£ö a new optional asset resets the quiet period (0.135ms)
+Γ£ö missing uploads time out without an announcement (0.1106ms)
+Γ£ö payload explicitly disables everyone, user and role mentions and has no content (4.1993ms)
+Γ£ö oversized public release notes/title are constrained to Discord limits (0.2826ms)
+Γ£ö incomplete release cannot bypass readiness at payload construction (0.0513ms)
+Γ£ö webhook accepts only official HTTPS endpoints and safe thread options (0.5664ms)
+Γ£ö Discord POST blocks redirects, omits GitHub authorization, and receives mention suppression (27.7538ms)
+Γ£ö ambiguous network failure is not retried and cannot reveal the webhook (0.1619ms)
+Γ£ö HTTP errors cannot print Discord response contents or webhook token (0.2413ms)
+Γ£ö only rejected rate-limited requests retry, with a bounded delay (0.4461ms)
+Γ£ö unexpected mention details are treated as a delivery verification error (0.1899ms)
+Γ£ö feature headings summarize a release without its validation and download prose (0.6867ms)
+Γ£ö a grouped changelog shows at most three short feature bullets (0.4061ms)
+Γ£ö a dedicated Discord summary takes priority over the full changelog (0.0702ms)
+Γ£ö markdown is flattened and fenced commands do not become highlights (0.0233ms)
+Γ£ö plain paragraphs use short first sentences and empty notes have a fallback (0.0387ms)
+Γ£ö long highlights are word-trimmed and the complete embed stays compact (0.1899ms)
+Γ£ö summary work is bounded even when a release body is enormous (0.3181ms)
+Γ£ö trimming unbroken emoji does not split a Unicode character (0.0749ms)
+Γ£ö a repeated release title does not crowd out the feature summary (0.317ms)
+Γ£ö RMPCS layout uses one link-first embed with matching accent, short highlights and branded footer (0.1315ms)
+Γä╣ tests 27
+Γä╣ suites 0
+Γä╣ pass 27
+Γä╣ fail 0
+Γä╣ cancelled 0
+Γä╣ skipped 0
+Γä╣ todo 0
+Γä╣ duration_ms 111.742

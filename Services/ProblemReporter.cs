@@ -23,6 +23,7 @@ public static class ProblemReporter
 
     public static string Directory => _directory ?? Path.Combine(AppPaths.DataRoot, "Reports");
 
+    private static int _sequence;
     public static void Initialize(string? directory = null) => _directory = directory ?? Path.Combine(AppPaths.DataRoot, "Reports");
 
     /// <summary>Writes one report and prunes old ones. Never throws; a reporting failure must not cause another.</summary>
@@ -35,7 +36,8 @@ public static class ProblemReporter
                 var folder = Directory;
                 System.IO.Directory.CreateDirectory(folder);
                 var stamp = DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fff");
-                var path = Path.Combine(folder, $"{Prefix}{stamp}-{Guid.NewGuid().ToString("N")[..6]}.txt");
+                // The sequence keeps reports written in the same millisecond in order, so the newest sorts first.
+                var path = Path.Combine(folder, $"{Prefix}{stamp}-{++_sequence:D6}-{Guid.NewGuid().ToString("N")[..6]}.txt");
                 var text = new StringBuilder()
                     .AppendLine("LootDrop problem report")
                     .AppendLine("Kind: " + Sanitize(kind))

@@ -52,6 +52,7 @@ internal static class FeatureChecks080
         var text=report==null?"":File.ReadAllText(report);
         check(text.Contains("Kind: Unexpected error") && text.Contains("fixture failure") && text.Contains("Version: "+UpdateService.CurrentVersionText),"A problem report records the kind, error and version");
         for(var i=0;i<25;i++) ProblemReporter.Record("Flood "+i);
+        check(File.ReadAllText(ProblemReporter.List()[0].FullName).Contains("Flood 24"),"Reports written in the same millisecond stay in order, newest first");
         check(ProblemReporter.List().Count==ProblemReporter.MaxReports,"Only the 20 newest problem reports are kept");
         check(ProblemReporter.Record("bad\u0007kind")!=null && File.ReadAllText(ProblemReporter.List()[0].FullName).Contains("Kind: bad kind"),"Control characters are removed from reports");
         check(ProblemReporter.DeleteAll()==ProblemReporter.MaxReports && ProblemReporter.List().Count==0,"Delete reports removes every saved report");

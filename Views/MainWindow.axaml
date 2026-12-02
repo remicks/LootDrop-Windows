@@ -476,6 +476,8 @@
                                     Spacing="7"
                                     VerticalAlignment="Center">
 
+                            <CheckBox x:Name="HideClaimedCheck" Content="Hide claimed" VerticalAlignment="Center" Margin="0,0,8,0"
+                                      ToolTip.Tip="Hide games you've marked as claimed from Discover, Highest Value and Recently Added. Your Claimed Backlog and All Games still show them."/>
                             <TextBlock Text="SORT:"
                                        Classes="muted"
                                        VerticalAlignment="Center"/>
@@ -538,7 +540,7 @@
                                                 <TextBlock Text="{Binding CompactState}" FontSize="10" Foreground="{DynamicResource MutedTextBrush}"/>
                                             </Border>
                                         </Grid>
-                                        <TextBlock Text="{Binding ValueSummary}" Foreground="{DynamicResource TextAccentBrush}" FontWeight="SemiBold" ToolTip.Tip="{Binding OriginalValueText}"/>
+                                        <TextBlock Text="{Binding WorthLine}" Foreground="{DynamicResource TextAccentBrush}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding OriginalValueText}"/>
                                         <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto,Auto">
                                             <Button Classes="offer-icon" Classes.status-warning="{Binding HasAddressWarning}" Content="{Binding LinkStatusGlyph}" Tag="{Binding}" Click="Details_Click"
                                                     AutomationProperties.Name="Address status; show offer details" AutomationProperties.HelpText="{Binding LinkTooltip}">
@@ -627,6 +629,10 @@
                                        TextWrapping="Wrap" Classes="muted"/>
                             <Button Content="Clear filters (show all)" HorizontalAlignment="Left"
                                     Click="ClearFilters_Click"/>
+                            <CheckBox MinHeight="44" Theme="{StaticResource PreferenceSwitch}" x:Name="LookupGameInfoCheck"
+                                      Content="Show Steam store info in Details" IsChecked="True" Foreground="{DynamicResource PrimaryTextBrush}"/>
+                            <TextBlock Text="When you open Details, LootDrop asks Steam's public store for the game's genres, release date and score, using the game's name. No account is used. Off: Details shows only what the giveaway feed lists."
+                                       TextWrapping="Wrap" Classes="muted"/>
                             <TextBlock Text="Automatic refresh" FontSize="16" FontWeight="Bold" Margin="0,8,0,0" Foreground="{DynamicResource TextAccentBrush}"/>
                             <ComboBox x:Name="AutoRefreshBox" Width="220" HorizontalAlignment="Left" AutomationProperties.Name="Automatic refresh interval">
                                 <ComboBoxItem Content="Every 10 minutes"/><ComboBoxItem Content="Every 20 minutes"/><ComboBoxItem Content="Every 30 minutes"/><ComboBoxItem Content="Every hour"/>
@@ -1095,6 +1101,19 @@
                             <TextBlock Text="{Binding PlatformStore}" Classes="muted" TextWrapping="Wrap"/>
                             <TextBlock Text="{Binding Description}" TextWrapping="Wrap"/>
                             <TextBlock Text="{Binding OriginalValueText}" Foreground="{DynamicResource TextAccentBrush}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                            <TextBlock x:Name="DetailsTimeLeftText" Text="{Binding TimeLeftText}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                            <TextBlock Text="ABOUT THE GAME" FontWeight="SemiBold" Foreground="{DynamicResource TextAccentBrush}"/>
+                            <TextBlock x:Name="GameInfoStatusText" Classes="muted" TextWrapping="Wrap"/>
+                            <StackPanel x:Name="GameInfoPanel" Spacing="6" IsVisible="False">
+                                <TextBlock x:Name="GameInfoNameText" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                <TextBlock x:Name="GameInfoScoreText" Foreground="{DynamicResource TextAccentBrush}" TextWrapping="Wrap"/>
+                                <TextBlock x:Name="GameInfoMetaText" Classes="muted" TextWrapping="Wrap"/>
+                                <TextBlock x:Name="GameInfoSummaryText" TextWrapping="Wrap"/>
+                                <TextBlock x:Name="GameInfoMatchText" Classes="muted" FontSize="11" TextWrapping="Wrap"/>
+                            </StackPanel>
+                            <TextBlock Text="LOOK IT UP" FontWeight="SemiBold" Foreground="{DynamicResource TextAccentBrush}"/>
+                            <WrapPanel x:Name="LookupLinksPanel"/>
+                            <TextBlock x:Name="LookupStatusText" Classes="muted" TextWrapping="Wrap" Text="Opens in your browser. LootDrop only builds the search address from the game's name."/>
                             <TextBlock Text="PRICE &amp; AVAILABILITY" FontWeight="SemiBold" Foreground="{DynamicResource TextAccentBrush}"/>
                             <TextBlock Text="{Binding VerificationLabel}" TextWrapping="Wrap"/>
                             <TextBlock Text="{Binding PriceEvidence}" Classes="muted" TextWrapping="Wrap"/>

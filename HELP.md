@@ -26,6 +26,12 @@ Details shows the provider, platform, actual destination domain and full support
 Supported Steam/Epic price checks use the US catalog. Regional/account eligibility may differ. No recorded price-check time means there is no recorded catalog response for this listing. A cached Epic catalog can retain its original check time.
 Address checks are local format checks, not downloads of arbitrary claim pages.
 
+## Game info, mods and look-it-up links
+
+Details now has an About the game section. When you open Details, LootDrop asks Steam's public store for that game's genres, release date, developer, Metacritic score and number of Steam recommendations. The Steam app comes from the claim link when it is a Steam page; otherwise LootDrop accepts only a Steam game with exactly the same name (soundtracks, demos and similar names are skipped), so an unrelated game is never shown. Editions and platforms can still differ from the giveaway. No account is used and nothing about your collection is sent. Turn it off in Settings > General.
+Look it up opens the game in your browser on Steam, PCGamingWiki (fixes, settings and performance), Nexus Mods and ModDB (mods), HowLongToBeat, SteamDB (price history) or YouTube (gameplay). LootDrop builds each address itself from the game's name; it never downloads or installs mods.
+Cards show the advertised value with the time left, such as 3 days left or Ends in 5 h. Hide claimed, next to Sort, hides games you've marked claimed from Discover, Highest Value and Recently Added; Claimed Backlog and All Games still show them.
+
 ## Wishlist, claimed games and not-free reports
 
 ♡ / ♥ adds or removes an offer from your Wishlist. □ / ✓ manually marks it claimed or undoes that mark; LootDrop cannot see your store account. Each button's hover text describes its current action.
@@ -119,4 +125,4 @@ The portable ZIP includes a LootDrop-Data folder. While that folder is next to L
 
 Collection data, cache, themes and backups stay under the version 2 LootDrop local-data folder (or a portable copy's LootDrop-Data folder). The iOS fork and beta have separate projects/data. There is no store login, password storage, cloud sync, automatic claim or diagnostic upload.
 Public HTTPS sites can still be malicious or redirect elsewhere. Inspect the browser's final address and price. Do not disable antivirus or SmartScreen for an unsigned test build.
-If something fails, note the provider message, app version and steps. Review any exported files before sharing them.
+If something fails, note the provider message, app version and steps. Review any exported files before sharing them.

@@ -161,6 +161,9 @@ public sealed class LibraryState
     public string ShowHotkey { get; set; } = "Ctrl+Alt+D";
     // Null in libraries saved before 0.8.0 (setup is then treated as done). False means "Later".
     public bool? SetupCompleted { get; set; }
+    // 0.8.1 options.
+    public bool LookupGameInfo { get; set; } = true;
+    public bool HideClaimedInDiscover { get; set; }
     public int WindowOpacityPercent { get; set; } = 100;
     public int WallpaperDimPercent { get; set; } = 72;
     public bool LowGraphicsMode { get; set; } = false;

@@ -199,7 +199,7 @@ public partial class MainWindow : Window
             MinimizeToTrayCheck.IsChecked = minimizeToTray;
             CloseToTrayCheck.IsChecked = closeToTray;
             StartWithWindowsCheck.IsChecked = startWithWindows;
-            LoadWindowOptions(state); LoadFeatureOptions(state);
+            LoadWindowOptions(state); LoadFeatureOptions(state); LoadGameInfoOptions(state);
 
             if (rememberFiltersOnLaunch)
             {
@@ -222,7 +222,7 @@ public partial class MainWindow : Window
         }
         InitializeIconChoices();
         InitializeSettingsInterface();
-        InitializeWindowOptions(); InitializeFeatures();
+        InitializeWindowOptions(); InitializeFeatures(); InitializeGameInfo();
         _isReady = true;
         ApplyTheme(themeName, customAccentHex, save: false);
         RefreshSavedThemeList();
@@ -285,7 +285,7 @@ public partial class MainWindow : Window
                 ThemeBackgroundPath = backgroundImagePath,
                 SortIndex = Math.Max(0, SortBox.SelectedIndex)
             };
-            StoreWindowOptions(state); StoreFeatureOptions(state);
+            StoreWindowOptions(state); StoreFeatureOptions(state); StoreGameInfoOptions(state);
             _library.Save(state);
         }
         catch (Exception ex)
@@ -570,7 +570,7 @@ public partial class MainWindow : Window
             (currentSection == "wishlist" ? game.IsWishlisted :
              currentSection == "claimed" ? game.IsClaimed :
              currentSection == "all" ? true :
-             (game.IsInLiveFeed || game.IsCached) && !game.IsExpired && !game.ClaimLinkBroken && !game.IsReportedNotFree && !game.IsVerificationRejected) &&
+             (game.IsInLiveFeed || game.IsCached) && !game.IsExpired && !game.ClaimLinkBroken && !game.IsReportedNotFree && !game.IsVerificationRejected && !(hideClaimedInDiscover && game.IsClaimed)) &&
             (selectedPlatforms.Count == 0 || selectedPlatforms.Any(platform => PlatformMatches(game.Platforms, platform))) &&
             (selectedStores.Count == 0 || selectedStores.Any(s => StoreMatches(game, s))) &&
             (search.Length == 0 || game.Title.Contains(search, StringComparison.OrdinalIgnoreCase) ||

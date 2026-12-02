@@ -29,6 +29,7 @@ public partial class MainWindow
         OfferDetailsOverlay.IsVisible = true;
         SidebarPanel.IsEnabled = false;
         MainArea.IsEnabled = false;
+        ShowGameInfo(game);
         CloseOfferDetailsButton.Focus();
     }
     private void CloseDetails_Click(object? sender, RoutedEventArgs e) => CloseOfferDetails();
@@ -42,6 +43,7 @@ public partial class MainWindow
         if (!OfferDetailsOverlay.IsVisible) return;
         OfferDetailsOverlay.IsVisible = false;
         OfferDetailsOverlay.DataContext = null;
+        CancelGameInfo();
         SidebarPanel.IsEnabled = true;
         MainArea.IsEnabled = true;
         if (_detailsReturnFocus?.IsVisible == true) _detailsReturnFocus.Focus();
