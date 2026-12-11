@@ -2,7 +2,7 @@
 
 A Windows desktop app by **Degenerates Inc.** for discovering free-game offers and tracking a local wishlist and claimed collection.
 
-Current version: **0.8.2 — installed games, Play and play status tester prerelease**. Download published builds from [Releases](https://github.com/remicks/LootDrop-Windows/releases). See [release notes](RELEASE-0.8.2.md), [Help](HELP.md), and the [theme/font security review](SECURITY-THEMES-FONTS-0.7.14.md).
+Current version: **0.8.3 — one-step signed updates tester prerelease**. Download published builds from [Releases](https://github.com/remicks/LootDrop-Windows/releases). See [release notes](RELEASE-0.8.2.md), [Help](HELP.md), and the [theme/font security review](SECURITY-THEMES-FONTS-0.7.14.md).
 
 ## Features
 

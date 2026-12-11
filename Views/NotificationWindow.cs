@@ -31,8 +31,12 @@ public sealed class NotificationWindow : Window
     }
 
     public NotificationWindow(int count, IReadOnlyList<string> titles, IResourceDictionary theme, FontFamily font, WindowIcon? icon, Action open)
+        : this(Headline(count), Body(titles, count), "Click to open Discover", theme, font, icon, open) { }
+
+    /// <summary>Any short announcement, such as an available update.</summary>
+    public NotificationWindow(string headline, string body, string hint, IResourceDictionary theme, FontFamily font, WindowIcon? icon, Action open)
     {
-        Title = "LootDrop: " + Headline(count);
+        Title = "LootDrop: " + headline;
         Width = 340; SizeToContent = SizeToContent.Height;
         CanResize = false; CanMinimize = false; CanMaximize = false;
         WindowDecorations = WindowDecorations.None; ShowInTaskbar = false; ShowActivated = false; Topmost = true;
@@ -55,9 +59,9 @@ public sealed class NotificationWindow : Window
                     new StackPanel { Spacing = 4, Children =
                     {
                         new TextBlock { Text = "LOOTDROP", FontSize = 10, FontWeight = FontWeight.Bold, Foreground = theme["TextAccentBrush"] as IBrush },
-                        new TextBlock { Text = Headline(count), FontSize = 16, FontWeight = FontWeight.Bold, Foreground = theme["PrimaryTextBrush"] as IBrush },
-                        new TextBlock { Text = Body(titles, count), TextWrapping = TextWrapping.Wrap, Foreground = theme["PrimaryTextBrush"] as IBrush },
-                        new TextBlock { Text = "Click to open Discover", FontSize = 11, Margin = new Thickness(0, 4, 0, 0), Foreground = theme["MutedTextBrush"] as IBrush }
+                        new TextBlock { Text = headline, FontSize = 16, FontWeight = FontWeight.Bold, Foreground = theme["PrimaryTextBrush"] as IBrush },
+                        new TextBlock { Text = body, TextWrapping = TextWrapping.Wrap, Foreground = theme["PrimaryTextBrush"] as IBrush },
+                        new TextBlock { Text = hint, FontSize = 11, Margin = new Thickness(0, 4, 0, 0), Foreground = theme["MutedTextBrush"] as IBrush }
                     }},
                     close
                 }

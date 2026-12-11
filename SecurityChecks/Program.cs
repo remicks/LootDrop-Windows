@@ -107,6 +107,7 @@ NavigationQolChecks.RunCore(Check, temp);
 FeatureChecks080.RunCore(Check, temp);
 FeatureChecks081.RunCore(Check);
 FeatureChecks082.RunCore(Check, temp);
+FeatureChecks083.RunCore(Check, temp);
 await UpdateChecks.RunCore(Check, temp);
 ThemeChecks.Run(Check, temp, args.Contains("--theme-screenshots"));
 // All fixtures are under this harness's own build directory; no real app data is used.

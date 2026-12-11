@@ -162,11 +162,20 @@ public partial class App : Application
                 if (item.Header is "Pause auto-refresh" or "Resume auto-refresh") item.Header = paused ? "Resume auto-refresh" : "Pause auto-refresh";
     }
 
+    /// <summary>The tray's update item reads "Install update (vX)…" while one is available (0.8.3).</summary>
+    public void SetUpdateMenu(string? tag)
+    {
+        foreach (var tray in TrayIcon.GetIcons(this) ?? new TrayIcons())
+            foreach (var item in tray.Menu?.Items.OfType<NativeMenuItem>() ?? Enumerable.Empty<NativeMenuItem>())
+                if (item.Header is string h && (h == "Check for updates" || h.StartsWith("Install update", StringComparison.Ordinal)))
+                    item.Header = tag == null ? "Check for updates" : $"Install update ({tag})…";
+    }
+
     private void TrayShow_Click(object? sender, EventArgs e) => _window?.RestoreFromTray();
     private void TraySettings_Click(object? sender, EventArgs e) => _window?.OpenSettingsFromTray();
     private async void TrayCheckUpdates_Click(object? sender, EventArgs e)
     {
-        if (_window != null) await _window.CheckForUpdatesFromTrayAsync();
+        if (_window != null) await _window.UpdateFromTrayAsync();
     }
     private async void TrayExit_Click(object? sender, EventArgs e)
     {

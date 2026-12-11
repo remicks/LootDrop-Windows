@@ -24,4 +24,6 @@ Successful build output is not approval to distribute. Check the audit evidence 
 
 ## GitHub and Discord delivery
 
+Release checksums are signed offline. Upload every file to a **draft** release whose tag points at the pushed `main` commit, then run `./Sign-Release.ps1 -Version <version>` on the maintainer's PC. It checks the draft against the commit and the checksum list, signs `LootDrop-v2-<version>-SHA256SUMS.txt` with the key in `%USERPROFILE%\.release-signing`, uploads the `.sig`, and publishes the release (a prerelease stays one), which starts the Discord announcement. Never copy the private key into the repository, GitHub secrets, logs or chat, and never replace it: every 0.8.3 or later copy trusts the public key in `Services/UpdateSignature.cs`.
+
 Every published build, including tester prereleases, must receive a Discord release announcement after all uploads finish, with all mention categories disabled. Follow [the publication policy](DISCORD-RELEASES.md): upload every artifact to a draft, publish last, and verify the announcement workflow reports successful delivery before reporting publication complete. Local package creation alone does not publish or announce a release.

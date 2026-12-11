@@ -233,73 +233,7 @@ public partial class MainWindow
         else RestoreFromTray();
     }
 
-    // ---------- In-app update installation ----------
-
-    private void RefreshInstallAvailability()
-    {
-        var setup = InstallableSetup();
-        InstallUpdateButton.IsEnabled = setup != null && _updateWork == null;
-        InstallUpdateNote.Text = AppPaths.IsInstalled
-            ? "Install update keeps your collection and settings. LootDrop closes during installation and reopens afterwards."
-            : "This is a portable or unzipped copy, so updates are downloaded rather than installed. Extract the new portable ZIP over this one; a LootDrop-Data folder is kept.";
-    }
-
-    private UpdateAsset? InstallableSetup() =>
-        AppPaths.IsInstalled && _availableUpdate != null && UpdateService.IsNewer(_availableUpdate, UpdateService.CurrentVersion)
-            ? _availableUpdate.Assets.FirstOrDefault(a => a.Name.EndsWith("-Setup.exe", StringComparison.Ordinal)) : null;
-
-    /// <summary>Fixed installer switches: no prompts, close LootDrop if needed, reopen it afterwards.</summary>
-    public static IReadOnlyList<string> InstallerArguments { get; } = new[] { "/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS", "/RELAUNCH=1" };
-
-    private async void InstallUpdate_Click(object? sender, RoutedEventArgs e)
-    {
-        var release = _availableUpdate; var asset = InstallableSetup();
-        if (_updateWork != null || release == null || asset == null) return;
-        if (!await ConfirmInstallAsync(release, asset)) return;
-        _updateWork = new CancellationTokenSource();
-        CheckUpdatesButton.IsEnabled = IncludePrereleasesCheck.IsEnabled = DownloadUpdateButton.IsEnabled = InstallUpdateButton.IsEnabled = false;
-        CancelUpdateButton.IsEnabled = true;
-        try
-        {
-            var folder = Path.Combine(AppPaths.DataRoot, "Updates", Guid.NewGuid().ToString("N"));
-            Directory.CreateDirectory(folder);
-            var progress = new Progress<int>(p => { if (_updateWork != null) UpdateStatusText.Text = $"Downloading {asset.Name}: {p}% · SHA-256 is checked before anything runs."; });
-            var path = await _updateService.DownloadAsync(release, asset, folder, _updateWork.Token, progress);
-            UpdateStatusText.Text = "SHA-256 verified. Starting the installer; LootDrop will close and reopen.";
-            var start = new ProcessStartInfo(path) { UseShellExecute = true, WorkingDirectory = folder };
-            foreach (var argument in InstallerArguments) start.ArgumentList.Add(argument);
-            Process.Start(start);
-            CaptureWindowPlacement(); SaveLibrary(); AllowExit();
-            if (Application.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime desktop) desktop.Shutdown();
-        }
-        catch (OperationCanceledException) { UpdateStatusText.Text = "Update cancelled. Nothing was installed."; }
-        catch (Exception) { UpdateStatusText.Text = "The update could not be installed. Nothing was changed; try again, or use Download and install it yourself."; }
-        finally
-        {
-            _updateWork?.Dispose(); _updateWork = null;
-            CheckUpdatesButton.IsEnabled = IncludePrereleasesCheck.IsEnabled = true; CancelUpdateButton.IsEnabled = false;
-            DownloadUpdateButton.IsEnabled = _availableUpdate?.Assets.Count > 0;
-            RefreshInstallAvailability();
-        }
-    }
-
-    private async Task<bool> ConfirmInstallAsync(UpdateRelease release, UpdateAsset asset)
-    {
-        var dialog = new Window { Title = "Install LootDrop " + release.Tag + "?", Width = 500, Height = 250, CanResize = false,
-            CanMinimize = false, CanMaximize = false, ShowInTaskbar = false, Icon = Icon,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner, RequestedThemeVariant = RequestedThemeVariant,
-            Background = Resources["AppBackgroundBrush"] as IBrush, Foreground = Resources["PrimaryTextBrush"] as IBrush, FontFamily = FontFamily };
-        var install = new Button { Content = "Install and restart", IsDefault = true };
-        var cancel = new Button { Content = "Cancel", IsCancel = true };
-        install.Click += (_, _) => dialog.Close(true); cancel.Click += (_, _) => dialog.Close(false);
-        dialog.Content = new StackPanel { Margin = new Thickness(20), Spacing = 12, Children =
-        {
-            new TextBlock { Text = $"Install LootDrop {release.Tag}{(release.Prerelease ? " (tester prerelease)" : "")}?", FontWeight = FontWeight.Bold, FontSize = 16 },
-            new TextBlock { TextWrapping = TextWrapping.Wrap, Text = $"LootDrop downloads {asset.Name} ({asset.Size / 1048576.0:0.#} MB) from GitHub, checks its SHA-256, then closes, installs it and reopens. Your collection and settings are kept. This is an unsigned build, so Windows SmartScreen may ask you to confirm." },
-            new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Children = { cancel, install } }
-        }};
-        return await dialog.ShowDialog<bool>(this);
-    }
+    // In-app update installation moved to MainWindow.EasyUpdates.cs (0.8.3).
 
     // ---------- First run and portable data ----------
 

@@ -15,7 +15,7 @@ export function requiredNames(tag) {
   const version = tag.replace(/^v/, '');
   return [`LootDrop-v2-${version}-Setup.exe`, `LootDrop-v2-${version}-Portable-win-x64.zip`,
     `LootDrop-v2-Windows-${version}-Project.zip`, `LootDrop-v2-${version}-Release-Report.md`,
-    `LootDrop-v2-${version}-SHA256SUMS.txt`, `LootDrop-v2-${version}-Archive-Validation.txt`];
+    `LootDrop-v2-${version}-SHA256SUMS.txt`, `LootDrop-v2-${version}-SHA256SUMS.txt.sig`, `LootDrop-v2-${version}-Archive-Validation.txt`];
 }
 export function readiness(release) {
   if (!release || release.draft !== false || typeof release.prerelease !== 'boolean' || !Number.isSafeInteger(release.id) || release.id <= 0 || !Number.isFinite(Date.parse(release.published_at)))

@@ -69,6 +69,7 @@ public sealed class LocalLibraryService
                     g.OriginalValue < 0 || g.OriginalValue > 1_000_000m ||
                     g.ClaimUrl.Length > 4096 || g.ImageUrl.Length > 4096 || g.SourceName.Length > 128 ||
                     g.ProviderId == null || g.ProviderId.Length > 2048 || (g.PlayStatus != null && g.PlayStatus.Length > 32)) ||
+                (state.UpdatingFrom?.Length ?? 0) > 32 || (state.UpdatingTo?.Length ?? 0) > 32 ||
                 state.ThemeName == null || state.ThemeName.Length > 64 || !IsHex(state.CustomAccentHex) ||
                 state.CustomThemeBasePreset == null || state.CustomThemeBasePreset.Length > 64 ||
                 state.ThemeBackgroundPath == null || state.ThemeBackgroundPath.Length > 4096 ||
@@ -166,6 +167,12 @@ public sealed class LibraryState
     public bool HideClaimedInDiscover { get; set; }
     // 0.8.2 option: read Steam, Epic, GOG Galaxy and Ubisoft Connect install lists.
     public bool DetectInstalledGames { get; set; } = true;
+    // 0.8.3 update options. LootDrop ships tester prereleases, so that channel is on by default.
+    public bool IncludePrereleases { get; set; } = true;
+    public bool CheckUpdatesAutomatically { get; set; } = true;
+    public DateTime? LastUpdateCheckUtc { get; set; }
+    public string UpdatingFrom { get; set; } = "";
+    public string UpdatingTo { get; set; } = "";
     public int WindowOpacityPercent { get; set; } = 100;
     public int WallpaperDimPercent { get; set; } = 72;
     public bool LowGraphicsMode { get; set; } = false;

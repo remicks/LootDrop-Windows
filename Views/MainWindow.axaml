@@ -267,11 +267,13 @@
                 </Border>
 
                 <!-- Window actions live in the navigation footer (RMPCS 0.14.13 / RustyLlama 0.1.15). -->
-                <Grid x:Name="FooterActions" ColumnDefinitions="*,*" ColumnSpacing="6" RowSpacing="4">
-                    <Button x:Name="NavDockButton" Click="FooterDock_Click"
+                <Grid x:Name="FooterActions" ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="6" RowSpacing="4">
+                    <Button x:Name="NavUpdateButton" Grid.ColumnSpan="2" IsVisible="False" Click="FooterUpdate_Click" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                            Background="{DynamicResource AccentBrush}" Foreground="{DynamicResource OnAccentBrush}" AutomationProperties.Name="Install the available LootDrop update">⬆ Update</Button>
+                    <Button x:Name="NavDockButton" Grid.Row="1" Click="FooterDock_Click"
                             ToolTip.Tip="Desktop sidebar: pin LootDrop to the edge of the screen as a narrow sidebar that reserves desktop space. Options are in Settings › Window &amp; layout."
                             AutomationProperties.Name="Desktop sidebar mode">⇥ Sidebar</Button>
-                    <Button x:Name="NavQuitButton" Grid.Column="1" Click="FooterQuit_Click"
+                    <Button x:Name="NavQuitButton" Grid.Row="1" Grid.Column="1" Click="FooterQuit_Click"
                             ToolTip.Tip="Quit LootDrop completely (it will not stay in the tray)"
                             AutomationProperties.Name="Quit LootDrop">✕ Quit</Button>
                 </Grid>
@@ -767,18 +769,19 @@
                         <StackPanel Spacing="12">
                             <TextBlock Text="Release updates" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource TextAccentBrush}"/>
                             <TextBlock x:Name="InstalledVersionText"/>
-                            <TextBlock Text="Check public releases from remicks/LootDrop-Windows on GitHub. Checks happen only when you click. GitHub receives your network address; no store credentials or collection data are sent." TextWrapping="Wrap" Classes="muted"/>
-                            <CheckBox x:Name="IncludePrereleasesCheck" Content="Include tester prereleases" ToolTip.Tip="Off by default. Tester builds may be unsigned and are not ready for general release."/>
+                            <TextBlock Text="LootDrop checks public releases from remicks/LootDrop-Windows on GitHub. When an update is out, an Update button appears at the bottom of the navigation; click it to install. GitHub receives your network address; no store credentials or collection data are sent." TextWrapping="Wrap" Classes="muted"/>
+                            <CheckBox MinHeight="44" Theme="{StaticResource PreferenceSwitch}" x:Name="CheckUpdatesAutomaticallyCheck" Content="Check for updates automatically (about once a day)" IsChecked="True" Foreground="{DynamicResource PrimaryTextBrush}"/>
+                            <CheckBox x:Name="IncludePrereleasesCheck" Content="Include tester prereleases" IsChecked="True" ToolTip.Tip="On by default, because every LootDrop build so far is a tester prerelease. Turn off to get only stable releases."/>
                             <WrapPanel><Button x:Name="CheckUpdatesButton" Content="Check for updates" Click="CheckUpdates_Click"/><Button x:Name="CancelUpdateButton" Content="Cancel" IsEnabled="False" Click="CancelUpdate_Click"/><Button x:Name="ReleaseNotesButton" Content="View release on GitHub ↗" IsEnabled="False" Click="UpdateReleaseNotes_Click"/></WrapPanel>
-                            <TextBlock x:Name="UpdateStatusText" Text="No update check performed this session." TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+                            <TextBlock x:Name="UpdateStatusText" Text="No update check yet this session." TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
                             <ComboBox x:Name="UpdatePackages" HorizontalAlignment="Stretch" PlaceholderText="Available installer or portable package" AutomationProperties.Name="Update package"/>
                             <WrapPanel>
                                 <Button x:Name="InstallUpdateButton" Content="Install update…" IsEnabled="False" Click="InstallUpdate_Click"
-                                        ToolTip.Tip="Downloads the installer, checks its SHA-256, then closes LootDrop, installs the update and reopens it. Asks first."/>
-                                <Button x:Name="DownloadUpdateButton" Content="Download unsigned package…" IsEnabled="False" Click="DownloadUpdate_Click"/>
+                                        ToolTip.Tip="Downloads the update, checks its SHA-256, installs it and restarts LootDrop with your collection. Asks first."/>
+                                <Button x:Name="DownloadUpdateButton" Content="Download package instead…" IsEnabled="False" Click="DownloadUpdate_Click"/>
                             </WrapPanel>
                             <TextBlock x:Name="InstallUpdateNote" TextWrapping="Wrap" Classes="muted" FontSize="11"/>
-                            <TextBlock Text="Unsigned test builds: a matching SHA256 confirms the download matches GitHub metadata, not that it is safe or signed. Downloads are never launched or installed automatically. Keep Windows security protection enabled." TextWrapping="Wrap" Classes="muted"/>
+                            <TextBlock Text="Unsigned test builds: a matching SHA-256 confirms the download matches GitHub's record of the release, not that it is safe or signed. Nothing is downloaded or installed until you choose Install update. Keep Windows security protection enabled." TextWrapping="Wrap" Classes="muted"/>
                             <Expander Header="Release notes" HorizontalAlignment="Stretch"><ScrollViewer MaxHeight="240"><TextBlock x:Name="UpdateNotesText" Margin="12" TextWrapping="Wrap"/></ScrollViewer></Expander>
                         </StackPanel>
                     </Border>

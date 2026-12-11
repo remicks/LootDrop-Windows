@@ -14,7 +14,12 @@ using System.Threading.Tasks;
 namespace LootDrop.Services;
 
 public sealed record UpdateAsset(string Name, string Url, long Size, string Sha256);
-public sealed record UpdateRelease(Version Version, string Tag, bool Prerelease, string Notes, string PageUrl, IReadOnlyList<UpdateAsset> Assets);
+public sealed record UpdateRelease(Version Version, string Tag, bool Prerelease, string Notes, string PageUrl, IReadOnlyList<UpdateAsset> Assets,
+    string? SumsUrl = null, string? SignatureUrl = null)
+{
+    /// <summary>True when the release carries its signed checksum list, which downloads and installs require.</summary>
+    public bool Signed => SumsUrl != null && SignatureUrl != null;
+}
 public sealed class UpdateService
 {
     public const string Repository = "remicks/LootDrop-Windows";
@@ -25,6 +30,8 @@ public sealed class UpdateService
     public static string CurrentVersionText => CurrentVersion.ToString(3);
     private static readonly HttpClient DefaultHttp = CreateHttp();
     private readonly HttpClient _http;
+    /// <summary>The public key release checksum lists must be signed with. The checks substitute a throwaway key.</summary>
+    public string SigningKey { get; init; } = UpdateSignature.PublicKey;
     public UpdateService(HttpClient? http = null) => _http = http ?? DefaultHttp;
     private static HttpClient CreateHttp()
     {
@@ -57,18 +64,24 @@ public sealed class UpdateService
             var page=ReleasesUrl + "/tag/" + tag;
             if(Text(item,"html_url") != page) continue;
             var assets=new List<UpdateAsset>();
+            string? sumsUrl=null, signatureUrl=null;
             if(item.TryGetProperty("assets",out var all) && all.ValueKind==JsonValueKind.Array)
             foreach(var asset in all.EnumerateArray().Take(100))
             {
                 if(asset.ValueKind!=JsonValueKind.Object) continue;
                 var name=Text(asset,"name");var url=Text(asset,"browser_download_url");var digest=Text(asset,"digest");
+                if(Text(asset,"state")=="uploaded" && url=="https://github.com/"+Repository+"/releases/download/"+tag+"/"+name)
+                {
+                    if(name==UpdateSignature.SumsName(tag)) sumsUrl=url;
+                    else if(name==UpdateSignature.SignatureName(tag)) signatureUrl=url;
+                }
                 if(Text(asset,"state")!="uploaded" || !asset.TryGetProperty("size",out var size) || !size.TryGetInt64(out var length) ||
                     !ValidAsset(tag,version!,name,url,length,digest)) continue;
                 assets.Add(new(name,url,length,digest[7..].ToLowerInvariant()));
             }
             // Do not silently fall back to an older release when the newest release lacks valid packages.
             var notes=Text(item,"body"); if(notes.Length>16000) notes=notes[..16000]+"\n[Notes shortened; see release page.]";
-            candidates.Add(new(version!,tag,pre.GetBoolean(),notes,page,assets.GroupBy(a=>a.Name).Where(g=>g.Count()==1).Select(g=>g.First()).ToArray()));
+            candidates.Add(new(version!,tag,pre.GetBoolean(),notes,page,assets.GroupBy(a=>a.Name).Where(g=>g.Count()==1).Select(g=>g.First()).ToArray(),sumsUrl,signatureUrl));
         }
         return candidates.OrderByDescending(r=>Normalize(r.Version)).FirstOrDefault();
     }
@@ -86,6 +99,7 @@ public sealed class UpdateService
             !Version.TryParse(release.Tag.TrimStart('v'),out var parsed) || Normalize(parsed)!=Normalize(release.Version) ||
             !release.Assets.Contains(asset) || !ValidAsset(release.Tag,release.Version,asset.Name,asset.Url,asset.Size,"sha256:"+asset.Sha256))
             throw new InvalidDataException("Unsupported release download.");
+        if(!release.Signed) throw new InvalidDataException("This release isn't signed for in-app updates, so LootDrop won't download it. Use the release page instead.");
         var fullFolder=Path.GetFullPath(folder);
         if(!Path.IsPathFullyQualified(folder) || fullFolder.StartsWith(@"\\",StringComparison.Ordinal) || fullFolder.StartsWith("//",StringComparison.Ordinal))
             throw new IOException("Choose a local drive folder, not a network or device path.");
@@ -96,6 +110,14 @@ public sealed class UpdateService
         var temporary=target+"."+Guid.NewGuid().ToString("N")+".partial";
         var created=false;
         using var deadline=CancellationTokenSource.CreateLinkedTokenSource(token);deadline.CancelAfter(TimeSpan.FromMinutes(10));
+        // The signed checksum list must vouch for this exact package before any of it is downloaded.
+        var sums=await GetAssetBytesAsync(release.SumsUrl!,UpdateSignature.MaximumSumsBytes,deadline.Token);
+        var signature=await GetAssetBytesAsync(release.SignatureUrl!,UpdateSignature.MaximumBytes,deadline.Token);
+        if(!UpdateSignature.Verify(release.Tag,sums,System.Text.Encoding.ASCII.GetString(signature),SigningKey))
+            throw new InvalidDataException("The release's checksum list isn't signed with the LootDrop release key, so nothing was downloaded. Report this on GitHub.");
+        var listed=Regex.Match(System.Text.Encoding.UTF8.GetString(sums),@"(?m)^([a-fA-F0-9]{64})[ \t]+\*?"+Regex.Escape(asset.Name)+@"[ \t]*\r?$",RegexOptions.CultureInvariant);
+        if(!listed.Success || !listed.Groups[1].Value.Equals(asset.Sha256,StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("The signed checksum list doesn't match GitHub's checksum for "+asset.Name+", so nothing was downloaded.");
         try
         {
             var uri=new Uri(asset.Url);
@@ -132,6 +154,26 @@ public sealed class UpdateService
             throw new InvalidDataException("Too many download redirects.");
         }
         finally { if(created && File.Exists(temporary)) File.Delete(temporary); }
+    }
+    /// <summary>Small release files (checksum list, signature) through the same host and redirect rules as packages.</summary>
+    private async Task<byte[]> GetAssetBytesAsync(string url,int limit,CancellationToken token)
+    {
+        var uri=new Uri(url);
+        for(var hop=0;hop<4;hop++)
+        {
+            if(!ValidDownloadHost(uri)) throw new InvalidDataException("Untrusted download redirect blocked.");
+            using var response=await _http.GetAsync(uri,HttpCompletionOption.ResponseHeadersRead,token);
+            if((int)response.StatusCode is 301 or 302 or 303 or 307 or 308)
+            {
+                var location=response.Headers.Location ?? throw new InvalidDataException("Missing download redirect.");
+                uri=location.IsAbsoluteUri?location:new Uri(uri,location);continue;
+            }
+            response.EnsureSuccessStatusCode();
+            if(response.Content.Headers.ContentLength>limit) throw new InvalidDataException("Release file exceeds its size limit.");
+            await using var input=await response.Content.ReadAsStreamAsync(token);
+            return await SafeHttp.ReadLimitedAsync(input,limit,token);
+        }
+        throw new InvalidDataException("Too many download redirects.");
     }
     private static bool ValidDownloadHost(Uri uri) => uri.Scheme=="https" && uri.Port==443 && uri.UserInfo.Length==0 && uri.Fragment.Length==0 &&
         (uri.IdnHost=="github.com" || uri.IdnHost=="release-assets.githubusercontent.com");

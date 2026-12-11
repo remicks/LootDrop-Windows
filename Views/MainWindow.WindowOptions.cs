@@ -138,9 +138,15 @@ public partial class MainWindow
         var stacked = sidebarCollapsed;
         var labels = !sidebarCollapsed && navigationWidth >= 200;
         FooterActions.ColumnDefinitions = new ColumnDefinitions(stacked ? "*" : "*,*");
-        FooterActions.RowDefinitions = new RowDefinitions(stacked ? "Auto,Auto" : "Auto");
+        // Row 0 holds the Update button, shown only when an update is available (0.8.3).
+        FooterActions.RowDefinitions = new RowDefinitions(stacked ? "Auto,Auto,Auto" : "Auto,Auto");
+        Grid.SetColumnSpan(NavUpdateButton, stacked ? 1 : 2);
+        NavUpdateButton.Height = 36; NavUpdateButton.Padding = new Thickness(4, 0); NavUpdateButton.Margin = new Thickness(3, 0);
+        NavUpdateButton.VerticalContentAlignment = VerticalAlignment.Center;
+        Grid.SetRow(NavDockButton, 1);
         Grid.SetColumn(NavQuitButton, stacked ? 0 : 1);
-        Grid.SetRow(NavQuitButton, stacked ? 1 : 0);
+        Grid.SetRow(NavQuitButton, stacked ? 2 : 1);
+        SetUpdateButtonText();
         foreach (var (button, icon, label) in new[] { (NavDockButton, "⇥", "Sidebar"), (NavQuitButton, "✕", "Quit") })
         {
             button.HorizontalAlignment = HorizontalAlignment.Stretch;

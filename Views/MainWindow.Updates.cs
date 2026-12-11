@@ -26,30 +26,31 @@ public partial class MainWindow
     }
     private void ClearUpdateResult()
     {
-        _availableUpdate=null;UpdatePackages.ItemsSource=null;UpdateNotesText.Text="";DownloadUpdateButton.IsEnabled=false;ReleaseNotesButton.IsEnabled=false;InstallUpdateButton.IsEnabled=false;
+        _availableUpdate=null;NavUpdateButton.IsVisible=false;UpdatePackages.ItemsSource=null;UpdateNotesText.Text="";DownloadUpdateButton.IsEnabled=false;ReleaseNotesButton.IsEnabled=false;InstallUpdateButton.IsEnabled=false;
     }
     public async Task CheckForUpdatesAsync()
     {
         if(_updateWork!=null) return;
-        ClearUpdateResult();_updateWork=new CancellationTokenSource();
+        ClearUpdateResult();_updateWork=new CancellationTokenSource();var checkedOk=false;
         CheckUpdatesButton.IsEnabled=false;IncludePrereleasesCheck.IsEnabled=false;CancelUpdateButton.IsEnabled=true;
         UpdateStatusText.Text="Checking public releases on GitHub…";
         try
         {
             var release=await _updateService.CheckAsync(IncludePrereleasesCheck.IsChecked==true,_updateWork.Token);
+            checkedOk=true;
             _updateWork.Token.ThrowIfCancellationRequested();
-            if(release==null) { UpdateStatusText.Text="No supported release found for this channel. Enable tester prereleases to include test builds.";return; }
+            if(release==null) { UpdateStatusText.Text="No supported release found. Turn on Include tester prereleases to include test builds.";return; }
             _availableUpdate=release;ReleaseNotesButton.IsEnabled=true;UpdateNotesText.Text=release.Notes;
             if(!UpdateService.IsNewer(release,UpdateService.CurrentVersion))
             {UpdateStatusText.Text=$"No newer version found. Installed: {UpdateService.CurrentVersionText}; available: {release.Tag}{(release.Prerelease?" (tester prerelease)":"")}.";return;}
-            UpdateStatusText.Text=$"Update available: {release.Tag}{(release.Prerelease?" (tester prerelease)":"")}. Choose a package below. Downloads are not installed automatically.";
+            UpdateStatusText.Text=$"Update available: {release.Tag}{(release.Prerelease?" (tester prerelease)":"")}. Choose Install update to download, verify and install it in one step.";
             UpdatePackages.ItemsSource=release.Assets.Select(a=>a.Name).ToArray();UpdatePackages.SelectedIndex=release.Assets.Count>0?0:-1;
             DownloadUpdateButton.IsEnabled=release.Assets.Count>0;
             if(release.Assets.Count==0) UpdateStatusText.Text+=" No supported package with a SHA256 digest is available; see the release page.";
         }
         catch(OperationCanceledException){ClearUpdateResult();UpdateStatusText.Text="Update check cancelled or timed out. Try again when connected.";}
         catch(Exception){ClearUpdateResult();UpdateStatusText.Text="Could not check updates. GitHub may be unavailable, rate-limited, or returned unsupported data. Try again later.";}
-        finally{_updateWork.Dispose();_updateWork=null;CheckUpdatesButton.IsEnabled=true;IncludePrereleasesCheck.IsEnabled=true;CancelUpdateButton.IsEnabled=false;RefreshInstallAvailability();}
+        finally{_updateWork.Dispose();_updateWork=null;CheckUpdatesButton.IsEnabled=true;IncludePrereleasesCheck.IsEnabled=true;CancelUpdateButton.IsEnabled=false;RefreshInstallAvailability();UpdateCheckFinished(checkedOk);}
     }
     private async void CheckUpdates_Click(object? sender,RoutedEventArgs e)=>await CheckForUpdatesAsync();
     private void CancelUpdate_Click(object? sender,RoutedEventArgs e)=>_updateWork?.Cancel();

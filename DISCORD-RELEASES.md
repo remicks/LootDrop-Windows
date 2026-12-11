@@ -10,7 +10,7 @@ Every build published as a GitHub Release must be announced in Discord, includin
 
 1. Create a **draft** release with a supported numeric tag such as `v0.7.12`.
 2. Upload all artifacts, then publish the release **last**. GitHub has no general "all future uploads finished" event; publishing the completed draft is the completion signal.
-3. The notification workflow refreshes the release from GitHub. It requires the versioned installer, portable ZIP, full project ZIP, release report, SHA256SUMS and archive-validation note. Every attached asset (including optional previews) must have uploaded state, nonzero size, the correct repository download URL and a SHA256 digest.
+3. The notification workflow refreshes the release from GitHub. It requires the versioned installer, portable ZIP, full project ZIP, release report, SHA256SUMS, its signature (SHA256SUMS.txt.sig, uploaded by Sign-Release.ps1) and archive-validation note. Every attached asset (including optional previews) must have uploaded state, nonzero size, the correct repository download URL and a SHA256 digest.
 4. After the asset list and metadata remain unchanged for 30 seconds, the workflow posts the announcement. New/changed/incomplete assets reset the waiting period. Missing uploads time out after ten minutes without posting.
 
 Stable and prerelease events are both covered by `release: published`. Editing release notes or adding files later does not automatically reannounce a release, so finish uploading before publication. If a future automated publisher uses GitHub's built-in GITHUB_TOKEN, its release event might not trigger another workflow; explicitly dispatch this notification workflow after upload completion in that publishing process.

@@ -199,7 +199,7 @@ public partial class MainWindow : Window
             MinimizeToTrayCheck.IsChecked = minimizeToTray;
             CloseToTrayCheck.IsChecked = closeToTray;
             StartWithWindowsCheck.IsChecked = startWithWindows;
-            LoadWindowOptions(state); LoadFeatureOptions(state); LoadGameInfoOptions(state); LoadPlayOptions(state);
+            LoadWindowOptions(state); LoadFeatureOptions(state); LoadGameInfoOptions(state); LoadPlayOptions(state); LoadUpdateOptions(state);
 
             if (rememberFiltersOnLaunch)
             {
@@ -222,7 +222,7 @@ public partial class MainWindow : Window
         }
         InitializeIconChoices();
         InitializeSettingsInterface();
-        InitializeWindowOptions(); InitializeFeatures(); InitializeGameInfo(); InitializePlay();
+        InitializeWindowOptions(); InitializeFeatures(); InitializeGameInfo(); InitializePlay(); InitializeEasyUpdates();
         _isReady = true;
         ApplyTheme(themeName, customAccentHex, save: false);
         RefreshSavedThemeList();
@@ -285,7 +285,7 @@ public partial class MainWindow : Window
                 ThemeBackgroundPath = backgroundImagePath,
                 SortIndex = Math.Max(0, SortBox.SelectedIndex)
             };
-            StoreWindowOptions(state); StoreFeatureOptions(state); StoreGameInfoOptions(state); StorePlayOptions(state);
+            StoreWindowOptions(state); StoreFeatureOptions(state); StoreGameInfoOptions(state); StorePlayOptions(state); StoreUpdateOptions(state);
             _library.Save(state);
         }
         catch (Exception ex)
