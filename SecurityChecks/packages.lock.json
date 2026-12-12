@@ -137,11 +137,6 @@
           "Avalonia.Skia": "12.1.5"
         }
       },
-      "CommunityToolkit.Mvvm": {
-        "type": "Transitive",
-        "resolved": "8.4.2",
-        "contentHash": "WadCzGEc2U+3e20avRLng4qNtt4zoOGWrdUISqJWrHe3/FSnrYjuM5Sb4yQb09LhkBXrrI4Zt3dLKgRMbItsrg=="
-      },
       "HarfBuzzSharp": {
         "type": "Transitive",
         "resolved": "8.3.1.3",
@@ -217,7 +212,6 @@
           "Avalonia.Desktop": "[12.1.5, )",
           "Avalonia.Fonts.Inter": "[12.1.5, )",
           "Avalonia.Themes.Fluent": "[12.1.5, )",
-          "CommunityToolkit.Mvvm": "[8.4.2, )",
           "SkiaSharp": "[3.119.4, )"
         }
       }
