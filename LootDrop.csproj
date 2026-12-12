@@ -3,7 +3,7 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
-    <Version>0.8.3</Version><Company>Degenerates Inc.</Company><Authors>Degenerates Inc.</Authors>
+    <Version>0.8.4</Version><Company>Degenerates Inc.</Company><Authors>Degenerates Inc.</Authors>
     <NuGetLockFilePath>packages.$(Configuration).lock.json</NuGetLockFilePath>
     <Nullable>enable</Nullable>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
@@ -16,6 +16,8 @@
 
   <ItemGroup>
     <Compile Remove="SecurityChecks\**\*.cs" /><Compile Remove="build\**\*.cs" />
+    <!-- LootDrop Setup is its own project; it links the shared theme, styles and Services\Installation.cs from here. -->
+    <Compile Remove="Setup\**" /><AvaloniaXaml Remove="Setup\**" /><None Remove="Setup\**" /><EmbeddedResource Remove="Setup\**" />
     <Folder Include="Models\" />
     <!-- Only ICOs and the selected local branding artwork are embedded; unused preview assets stay in source. -->
     <AvaloniaResource Include="Assets\Fonts\*.ttf" /><AvaloniaResource Include="Assets\Fonts\*-OFL.txt" />

@@ -2,13 +2,11 @@
 
 **0.7.5:** use PowerShell 7.2+ (`pwsh`). The portable ZIP uses standard SmallestSize compression. The single-file payload is internally uncompressed so the installer compresses better; the extracted EXE is larger. Releases remain self-contained and untrimmed. See RELEASE-0.7.5.md for measurements and recovery/duplicate-handling changes.
 
-Read SECURITY-AUDIT.md first. Requirements: .NET 10 SDK; Windows x64; Inno Setup 6 or 7 for installer builds. Obtain tools from their official publishers. The scripts never download/install tools, launch the app, register startup, or upload artifacts.
+Read SECURITY-AUDIT.md first. Requirements: .NET 10 SDK and Windows x64, run from an interactive desktop session (the installer build runs LootDrop Setup's UI test, which opens its window). Obtain tools from their official publishers. The scripts never download/install tools, launch the app, register real startup or Installed apps entries, or upload artifacts.
 
 ```powershell
 .\Build-Tester-Releases.ps1 -Target Portable
 .\Build-Tester-Releases.ps1 -Target All
-# Optional explicit trusted compiler path:
-.\Build-Tester-Releases.ps1 -Target Installer -InnoCompilerPath 'C:\Program Files\Inno Setup 7\ISCC.exe'
 ```
 
 Each invocation creates a fresh `dist\v2-<timestamp>-<random>` folder. It contains a publish folder, the requested portable ZIP and/or Setup EXE, the audit report and SHA256SUMS.txt. No existing artifacts are deleted or reused. A failed audit/restore/publish/compiler invocation stops the build. Inspect the exit status and logs; a leftover folder is not evidence of success.
@@ -17,7 +15,17 @@ Release restore uses `packages.Release.lock.json`, explicit NuGet.org package/au
 
 Packages are self-contained, single-file, compressed, without ReadyToRun or aggressive trimming. Native components may extract at runtime. These settings favor smaller packages while retaining Avalonia functionality; size depends on the SDK/runtime. The source ZIP excludes all generated binaries and user data.
 
-Build-Windows.ps1 delegates to the same audited Portable path. The installer definition requires the fresh publish directory passed by Build-Tester-Releases.ps1. Stale-output/SkipPublish and standalone GUI compilation paths have been removed.
+Build-Windows.ps1 delegates to the same audited Portable path. Stale-output/SkipPublish paths have been removed.
+
+## LootDrop Setup (0.8.4 and later)
+
+The installer is `Setup\LootDrop.Setup.csproj`, an Avalonia app in LootDrop's own look (it links `Styles\Controls.axaml`, `Styles\Interface.axaml`, `Services\ThemeCatalog.cs`, the Outfit font, the logo and `Services\Installation.cs` from the app rather than copying them). Its version must match `LootDrop.csproj`. The build embeds the fresh portable ZIP with `-p:AppZip=<zip>`; setup never installs the ZIP's `LootDrop-Data` folder, so installed copies keep `%LOCALAPPDATA%\LootDrop`.
+
+After publishing setup, the build runs `LootDrop-v2-<version>-Setup.exe --ui-test <run>\setup-ui-test`. Setup creates a fake Inno Setup install, walks Welcome → Where and how → Installing → All set, installs into the scratch folder with registry keys redirected to `HKCU\Software\LootDrop-Tests`, checks the files, shortcuts, start with Windows and Installed apps entry, uninstalls, saves `setup-*.png` per page and writes `setup-ui-result.txt`. The build stops unless it starts with `PASS:`. To run it by hand against any portable ZIP: `LootDrop-Setup.exe --ui-test <empty folder> --payload <portable zip>`.
+
+Setup switches: none (normal pages), `--silent` (install over the existing copy without questions; the in-app updater adds `--relaunch` to reopen LootDrop), `--dir <folder>`. The Inno switches older LootDrop versions pass (`/SILENT`, `/VERYSILENT`, `/RELAUNCH=1`, `/DIR=`) are accepted so 0.8.3 can update to it. Exit codes: 0 installed, 1602 cancelled, 1603 failed.
+
+Installed apps: `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\LootDrop` with `InstallLocation`, `DisplayVersion`, `UninstallString` = `"<folder>\LootDrop.exe" --uninstall` and `QuietUninstallString` = `... --uninstall --quiet`. `--uninstall` exits 0 removed, 1602 cancelled, 1603 running or failed, 1605 not installed by setup. Setup removes the old Inno entry (`{ED3AB605-01BD-4EE3-8BDD-5BEE14226B1F}_is1`) and its `unins###` files when it takes over that folder.
 
 Successful build output is not approval to distribute. Check the audit evidence and complete GUI, install/update/uninstall, startup and clean-machine validation in an isolated Windows account/VM before outside testing. Do not disable antivirus or SmartScreen. Signing and independent runtime/native-library checks remain the maintainer's responsibility.
 

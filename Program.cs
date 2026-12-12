@@ -10,20 +10,22 @@ namespace LootDrop;
 internal class Program
 {
     [STAThread]
-    public static void Main(string[] args)
+    public static int Main(string[] args)
     {
         ProblemReporter.Initialize();
         AppDomain.CurrentDomain.UnhandledException += (_, e) =>
             ProblemReporter.Record("Unexpected error (LootDrop had to close)", e.ExceptionObject as Exception);
         TaskScheduler.UnobservedTaskException += (_, e) => { ProblemReporter.Record("Unobserved background error", e.Exception); e.SetObserved(); };
+        // Windows Installed apps (and DegenHub) run "LootDrop.exe --uninstall" for copies installed by LootDrop Setup.
+        if (OperatingSystem.IsWindows() && UninstallCommand.Requested(args)) return UninstallCommand.Run(args);
 
         // After a portable self-update the new copy waits for the old one to exit before taking its place.
         if (PortableUpdater.AfterUpdateProcess(args) is { } oldProcess) PortableUpdater.WaitForExit(oldProcess);
         // One LootDrop per data folder: a second launch shows the running copy instead.
         using var instance = SingleInstance.TryAcquire(AppPaths.DataRoot);
-        if (instance == null) { SingleInstance.SignalExisting(AppPaths.DataRoot); return; }
+        if (instance == null) { SingleInstance.SignalExisting(AppPaths.DataRoot); return 0; }
         App.Instance = instance;
-        BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+        return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
     }
 
     private static bool UseSoftwareRenderer()
