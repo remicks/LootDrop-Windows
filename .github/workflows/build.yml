@@ -1,0 +1,64 @@
+name: Build and check
+
+# Compile check for pull requests and main: locked restore (with the NuGet vulnerability audit), Release builds of LootDrop and
+# LootDrop Setup (shipped and test build), the regression checks and the release announcer tests. Nothing is published or uploaded.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      DOTNET_NOLOGO: '1'
+    steps:
+      - name: Check out
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5.4.0
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restore (locked, audited)
+        shell: pwsh
+        run: |
+          dotnet restore LootDrop.csproj -r win-x64 -p:Configuration=Release --locked-mode
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet restore Setup/LootDrop.Setup.csproj -r win-x64 -p:Configuration=Release --locked-mode
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet restore SecurityChecks/SecurityChecks.csproj -p:Configuration=Release --locked-mode
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Build LootDrop (Release)
+        shell: pwsh
+        run: dotnet build LootDrop.csproj -c Release --no-restore
+
+      - name: Build LootDrop Setup (Release, as shipped)
+        shell: pwsh
+        run: dotnet build Setup/LootDrop.Setup.csproj -c Release --no-restore
+
+      - name: Build LootDrop Setup (Release, UI test build)
+        shell: pwsh
+        run: dotnet build Setup/LootDrop.Setup.csproj -c Release --no-restore -p:SetupTests=true
+
+      - name: Run regression checks
+        shell: pwsh
+        run: dotnet run --project SecurityChecks/SecurityChecks.csproj -c Release --no-restore
+
+      - name: Test release announcer
+        shell: pwsh
+        run: node --test .github/scripts/announce-release.test.mjs
