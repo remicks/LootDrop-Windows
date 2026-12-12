@@ -6,10 +6,13 @@ import { resolve } from 'node:path';
 export const REPOSITORY = 'remicks/LootDrop-Windows';
 const API = `https://api.github.com/repos/${REPOSITORY}`;
 const RELEASES = `https://github.com/${REPOSITORY}/releases`;
-const TAG = /^v?[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}(?:\.[0-9]{1,6})?$/;
+// Three-part versions only, like Build-Tester-Releases.ps1 and the in-app updater.
+const TAG = /^v?[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}$/;
 const DIGEST = /^sha256:[a-f0-9]{64}$/i;
 export class SafeError extends Error {}
 
+// The files a release has: Build-Tester-Releases.ps1 makes every one in its release folder (and lists them in SHA256SUMS.txt),
+// and Sign-Release.ps1 adds the .sig. Change all three together.
 export function requiredNames(tag) {
   if (typeof tag !== 'string' || !TAG.test(tag)) throw new SafeError('Unsupported release tag. Use a numeric LootDrop version tag.');
   const version = tag.replace(/^v/, '');

@@ -34,7 +34,8 @@ internal sealed class SetupWindow : Window
     private static string VersionText => SetupVersion.ToString(3);
 
     private readonly SetupOptions options;
-    private readonly string? uiTestFolder;
+    /// <summary>--ui-test's scratch folder. Always null in the shipped setup, which is built without SETUP_TESTS.</summary>
+    private readonly string? uiTestFolder = null;
     private readonly Installation install;
     private readonly string? existing;
     private Page page = Page.Welcome;
@@ -54,9 +55,15 @@ internal sealed class SetupWindow : Window
     private readonly TextBlock doneText = new() { TextWrapping = TextWrapping.Wrap };
     private CancellationTokenSource? work;
     private string installedFolder = "";
-    private bool installed, silentTest;
+    private bool installed;
+#if SETUP_TESTS
+    private bool silentTest;
     /// <summary>No questions: --silent, or the UI test's quiet-update pass.</summary>
     private bool Silent => options.Silent || silentTest;
+#else
+    /// <summary>No questions: --silent.</summary>
+    private bool Silent => options.Silent;
+#endif
 
     /// <summary>0 when LootDrop was installed, 1602 when setup was cancelled before anything changed, 1603 when it failed.</summary>
     public int ExitCode { get; private set; } = Installation.ExitCancelled;
@@ -64,7 +71,9 @@ internal sealed class SetupWindow : Window
     internal SetupWindow(SetupOptions options)
     {
         this.options = options;
+#if SETUP_TESTS
         uiTestFolder = options.UiTestFolder is { } test ? Path.GetFullPath(test) : null;
+#endif
         var testing = uiTestFolder != null;
         // UI tests install into a throwaway folder with redirected registry keys and shortcut folders.
         install = testing ? new Installation
@@ -72,7 +81,9 @@ internal sealed class SetupWindow : Window
             UninstallKey = TestRoot + @"\Uninstall\" + Installation.KeyName, InnoUninstallKey = TestRoot + @"\Uninstall\" + Installation.InnoAppId + "_is1",
             RunKey = TestRoot + @"\Run", StartMenuFolder = Path.Combine(uiTestFolder!, "start"), DesktopFolder = Path.Combine(uiTestFolder!, "desktop")
         } : new Installation();
+#if SETUP_TESTS
         if (testing) PrepareUiTest();
+#endif
         existing = install.ExistingFolder();
         Title = "LootDrop " + VersionText + " setup"; Width = 780; Height = 600; CanResize = false; CanMaximize = false;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
@@ -104,8 +115,11 @@ internal sealed class SetupWindow : Window
         Content = root;
         Closing += (_, e) => { if (page == Page.Installing && work != null) { e.Cancel = true; work.Cancel(); } };
         Go(Page.Welcome);
+#if SETUP_TESTS
         if (testing) Opened += async (_, _) => await RunUiTestAsync();
-        else if (options.Silent) Opened += async (_, _) => await RunSilentAsync();
+        else
+#endif
+        if (options.Silent) Opened += async (_, _) => await RunSilentAsync();
     }
 
     private static IBrush Brush(string key) => Application.Current!.Resources.TryGetResource(key, null, out var value) && value is IBrush brush ? brush : Brushes.Gray;
@@ -218,7 +232,12 @@ internal sealed class SetupWindow : Window
     }
 
     private void Log(string line) { log.Text = (log.Text ?? "") + line + Environment.NewLine; log.CaretIndex = log.Text.Length; status.Text = line; }
-    private Stream? Payload() => options.Payload != null ? File.OpenRead(options.Payload) : typeof(SetupWindow).Assembly.GetManifestResourceStream("LootDrop-app.zip");
+    /// <summary>The portable ZIP embedded at release time. Only the test build can take another one with --payload.</summary>
+    private Stream? Payload() =>
+#if SETUP_TESTS
+        options.Payload != null ? File.OpenRead(options.Payload) :
+#endif
+        typeof(SetupWindow).Assembly.GetManifestResourceStream("LootDrop-app.zip");
 
     private static List<Process> RunningCopies(string target)
     {
@@ -290,7 +309,9 @@ internal sealed class SetupWindow : Window
             else if (install.StartsWithWindows()) install.SetStartWithWindows(target, true); // keep it, pointing at this copy
             bar.Value = 100;
             Log("LootDrop " + VersionText + " is installed.");
+#if SETUP_TESTS
             if (uiTestFolder != null) { await Task.Delay(100); Snap("3-installing"); }
+#endif
             ExitCode = Installation.ExitSuccess;
             doneText.Text = "LootDrop " + VersionText + " is installed in " + target + "." +
                 "\n\nYour collection and settings are in %LOCALAPPDATA%\\LootDrop" + (updating ? " and were kept." : ". The first time LootDrop opens, a short setup helps you pick a look and the stores you play on.") +
@@ -354,13 +375,33 @@ internal sealed class SetupWindow : Window
         return await dialog.ShowDialog<bool>(this);
     }
 
-    // ---------- --ui-test <folder> ----------
+#if SETUP_TESTS
+    // ---------- --ui-test <folder> (test build only, -p:SetupTests=true) ----------
+
+    private const string UiTestMarker = ".lootdrop-setup-ui-test";
+
+    /// <summary>
+    /// The UI test empties its folder before it starts, so it only runs in a folder that doesn't exist yet, is empty,
+    /// or was made by an earlier UI test run (it holds the marker file the test writes).
+    /// </summary>
+    internal static bool IsUiTestFolder(string folder)
+    {
+        try
+        {
+            var full = Path.GetFullPath(folder);
+            return !Directory.Exists(full) || !Directory.EnumerateFileSystemEntries(full).Any() || File.Exists(Path.Combine(full, UiTestMarker));
+        }
+        catch (Exception ex) when (ex is ArgumentException or IOException or NotSupportedException or UnauthorizedAccessException) { return false; }
+    }
 
     /// <summary>A fake Inno Setup install of 0.8.3 in the test folder, registered under the redirected test keys, so the test covers taking it over.</summary>
     private void PrepareUiTest()
     {
         Registry.CurrentUser.DeleteSubKeyTree(@"Software\LootDrop-Tests", false);
+        if (!IsUiTestFolder(uiTestFolder!)) throw new InvalidOperationException("The UI test folder holds files the test didn't make: " + uiTestFolder);
         if (Directory.Exists(uiTestFolder)) Directory.Delete(uiTestFolder!, true);
+        Directory.CreateDirectory(uiTestFolder!);
+        File.WriteAllText(Path.Combine(uiTestFolder!, UiTestMarker), "Made by LootDrop Setup's UI test. The next test run empties this folder.");
         CreateFakeInnoInstall();
     }
 
@@ -460,4 +501,5 @@ internal sealed class SetupWindow : Window
             Close();
         }
     }
+#endif
 }

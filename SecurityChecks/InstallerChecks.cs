@@ -54,6 +54,10 @@ internal static class InstallerChecks
         var project = File.ReadAllText(Path.Combine(repo, "Setup", "LootDrop.Setup.csproj"));
         check(project.Contains("LogicalName=\"LootDrop-app.zip\"") && project.Contains(@"..\Services\Installation.cs") && project.Contains(@"..\Styles\Controls.axaml") && project.Contains(@"..\Services\ThemeCatalog.cs"),
             "Setup embeds the app ZIP and links LootDrop's own install code, theme and styles");
+        var setupProgram = File.ReadAllText(Path.Combine(repo, "Setup", "Program.cs"));
+        check(project.Contains("Condition=\"'$(SetupTests)' == 'true'\">$(DefineConstants);SETUP_TESTS") && setupProgram.Contains("#else") &&
+            setupProgram.Contains("options = options with { UiTestFolder = null, Payload = null };") && build.Contains("-p:SetupTests=true"),
+            "The shipped setup has no --ui-test or --payload; only the test build the release script makes for the UI test has them");
         var manifest = File.ReadAllText(Path.Combine(repo, "Setup", "app.manifest"));
         check(manifest.Contains("level=\"asInvoker\""), "Setup runs without administrator rights (asInvoker stops installer detection from asking)");
         check(!File.Exists(Path.Combine(repo, "LootDrop-Installer.iss")), "The Inno Setup script is gone");

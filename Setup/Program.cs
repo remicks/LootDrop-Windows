@@ -16,7 +16,16 @@ internal static class Program
     public static int Main(string[] args)
     {
         if (!OperatingSystem.IsWindows()) return 1603; // Installation.ExitFailed
-        SetupApp.Options = SetupOptions.Parse(args);
+        var options = SetupOptions.Parse(args);
+#if SETUP_TESTS
+        // Test build only: the UI test empties its folder first, so it refuses a folder that holds anything it didn't make.
+        if (options.UiTestFolder is { } testFolder && !SetupWindow.IsUiTestFolder(testFolder)) return Installation.ExitFailed;
+#else
+        // The shipped setup has no test switches: --ui-test (empties a folder) and --payload (installs a ZIP that isn't signed)
+        // exist only in the test build Build-Tester-Releases.ps1 makes with -p:SetupTests=true.
+        options = options with { UiTestFolder = null, Payload = null };
+#endif
+        SetupApp.Options = options;
         return AppBuilder.Configure<SetupApp>().UsePlatformDetect().LogToTrace()
             .StartWithClassicDesktopLifetime(args, ShutdownMode.OnExplicitShutdown);
     }

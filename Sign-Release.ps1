@@ -2,7 +2,9 @@
 <#
 Signs LootDrop releases for in-app updates and publishes them.
 
-The release workflow builds each release as a draft. This script runs on the maintainer's PC, where the private
+Build-Tester-Releases.ps1 builds the release files into dist\<run>\release: Setup.exe, the portable ZIP, the project ZIP,
+the release report, the archive validation note and SHA256SUMS.txt, which lists all the others. Upload all of them to a
+draft release whose tag points at the pushed main commit. This script runs on the maintainer's PC, where the private
 signing key lives (never on GitHub). It checks the draft, signs its SHA256SUMS.txt, uploads SHA256SUMS.txt.sig and
 publishes the release, which sends the Discord announcement. LootDrop's in-app updater refuses any release whose
 checksum list isn't signed with this key, so someone who takes over the GitHub account or the workflow still can't
@@ -125,9 +127,9 @@ try {
 } finally { Pop-Location }
 
 $release = gh release view $tag --repo $Repo --json isDraft,tagName,targetCommitish,assets | ConvertFrom-Json
-if ($LASTEXITCODE -ne 0 -or -not $release) { throw "No release $tag found. Wait for the release workflow to finish building the draft." }
+if ($LASTEXITCODE -ne 0 -or -not $release) { throw "No release $tag found. Upload the files from Build-Tester-Releases.ps1's release folder to a draft release first." }
 if (-not $release.isDraft) { throw "$tag is already published. Signatures are added only to drafts." }
-# Workflows started by a push record the commit; tag-triggered ones record a branch name, so use the tag's commit then.
+# A draft made with --target <commit> records the commit; one made from a branch name or tag records that, so use the tag's commit then.
 $built = $release.targetCommitish
 if ($built -notmatch '^[0-9a-f]{40}$') {
     git -C $PSScriptRoot fetch -q origin "refs/tags/${tag}:refs/tags/${tag}" 2>$null
@@ -140,7 +142,7 @@ $assetNames = @($release.assets | ForEach-Object name)
 if ($assetNames -contains $SigName) { throw "$tag already has a signature. Delete it by hand only if you're sure it's wrong." }
 if ($assetNames -notcontains $SumsName) { throw "$tag has no $SumsName." }
 
-$work = Join-Path ([IO.Path]::GetTempPath()) ("rmpcs-sign-" + [Guid]::NewGuid().ToString('n'))
+$work = Join-Path ([IO.Path]::GetTempPath()) ("lootdrop-sign-" + [Guid]::NewGuid().ToString('n'))
 New-Item -ItemType Directory -Path $work | Out-Null
 try {
     gh release download $tag --repo $Repo --dir $work; if ($LASTEXITCODE -ne 0) { throw 'Downloading the draft files failed.' }
