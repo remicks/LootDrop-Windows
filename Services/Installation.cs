@@ -40,7 +40,8 @@ public sealed class Installation
     public static string DefaultFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "LootDrop");
     public string UninstallKey { get; init; } = UninstallRoot + @"\" + KeyName;
     public string InnoUninstallKey { get; init; } = UninstallRoot + @"\" + InnoAppId + "_is1";
-    public string RunKey { get; init; } = @"Software\Microsoft\Windows\CurrentVersion\Run";
+    public const string DefaultRunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+    public string RunKey { get; init; } = DefaultRunKey;
     public const string RunValueName = "LootDrop";
     public string StartMenuFolder { get; init; } = Environment.GetFolderPath(Environment.SpecialFolder.Programs);
     public string DesktopFolder { get; init; } = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
@@ -140,7 +141,7 @@ public sealed class Installation
     public static Version? ProgramVersion(string exe)
     {
         var info = FileVersionInfo.GetVersionInfo(exe);
-        return Version.TryParse(info.FileVersion, out var v) ? new Version(v.Major, v.Minor, Math.Max(0, v.Build)) : null;
+        return Version.TryParse(info.FileVersion, out var v) ? ReleaseVersion.Normalize(v) : null;
     }
 
     /// <summary>
@@ -173,7 +174,7 @@ public sealed class Installation
             }
         }
         if (!sawExe) throw new InvalidDataException("The setup package does not contain LootDrop.exe.");
-        if (expected != null && ProgramVersion(Path.Combine(staged, ExeName)) is var version && version != new Version(expected.Major, expected.Minor, Math.Max(0, expected.Build)))
+        if (expected != null && ProgramVersion(Path.Combine(staged, ExeName)) is var version && version != ReleaseVersion.Normalize(expected))
             throw new InvalidDataException($"The setup package holds LootDrop {version?.ToString() ?? "of an unknown version"}, not {expected.ToString(3)}.");
         return staged;
     }
@@ -263,7 +264,9 @@ public sealed class Installation
     }
     private static readonly Regex InnoUninstallerFile = new(@"\Aunins[0-9]{3}\.(exe|dat|msg)\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
-    public string RunCommand(string folder) => "\"" + Path.Combine(folder, ExeName) + "\" --tray";
+    public string RunCommand(string folder) => StartupCommand(Path.Combine(folder, ExeName));
+    /// <summary>The start with Windows command, shared with WindowsStartupService so both write the same value.</summary>
+    public static string StartupCommand(string executable) => "\"" + executable + "\" --tray";
     public bool StartsWithWindows()
     {
         try { using var run = Registry.CurrentUser.OpenSubKey(RunKey); return run?.GetValue(RunValueName) is string; }
@@ -331,16 +334,22 @@ public sealed class Installation
 }
 
 /// <summary>.lnk files through the Windows shell link COM object.</summary>
+/// <summary>LootDrop versions are major.minor.build everywhere: release tags, FileVersion (with a .0 revision) and setup.</summary>
+public static class ReleaseVersion
+{
+    public static Version Normalize(Version v) => new(v.Major, v.Minor, Math.Max(0, v.Build));
+}
+
 [SupportedOSPlatform("windows")]
 public static class Shortcut
 {
-    public static void Create(string path, string target, string workingFolder, string description)
+    public static void Create(string path, string target, string workingFolder, string description, int iconIndex = 0)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var link = (IShellLinkW)new ShellLink();
         try
         {
-            link.SetPath(target); link.SetWorkingDirectory(workingFolder); link.SetDescription(description); link.SetIconLocation(target, 0);
+            link.SetPath(target); link.SetWorkingDirectory(workingFolder); link.SetDescription(description); link.SetIconLocation(target, iconIndex);
             ((IPersistFile)link).Save(path, true);
         }
         finally { Marshal.FinalReleaseComObject(link); }

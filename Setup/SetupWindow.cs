@@ -140,7 +140,7 @@ internal sealed class SetupWindow : Window
     }
 
     private static IBrush Brush(string key) => Application.Current!.Resources.TryGetResource(key, null, out var value) && value is IBrush brush ? brush : Brushes.Gray;
-    private static Version Normalize(Version v) => new(v.Major, v.Minor, Math.Max(0, v.Build));
+    private static Version Normalize(Version v) => ReleaseVersion.Normalize(v);
     private static TextBlock Muted(string text, double top = 6) => new() { Text = text, TextWrapping = TextWrapping.Wrap, FontSize = 12, Margin = new Thickness(0, top, 0, 0), Foreground = Brush("MutedTextBrush") };
 
     /// <summary>Left brand panel, like LootDrop's navigation: name, tagline, logo, version and who made it.</summary>
