@@ -61,13 +61,13 @@ public partial class MainWindow
         _updateWork=new CancellationTokenSource();CheckUpdatesButton.IsEnabled=false;IncludePrereleasesCheck.IsEnabled=false;DownloadUpdateButton.IsEnabled=false;CancelUpdateButton.IsEnabled=true;
         try
         {
-            var folders=await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions {Title="Save unsigned update — choose a local folder",AllowMultiple=false});
+            var folders=await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions {Title="Save the update package — choose a local folder",AllowMultiple=false});
             if(folders.Count==0){UpdateStatusText.Text="Download cancelled. Nothing was installed.";return;}
             _updateWork.Token.ThrowIfCancellationRequested();
             var folder=folders[0].TryGetLocalPath() ?? throw new InvalidOperationException();
             var progress=new Progress<int>(p=> {if(_updateWork!=null)UpdateStatusText.Text=$"Downloading {asset.Name}: {p}% · Will verify SHA256 before saving.";});
             var path=await _updateService.DownloadAsync(release,asset,folder,_updateWork.Token,progress);
-            UpdateStatusText.Text="Saved: " + path + "\nSHA256 matches GitHub metadata. This is not a publisher signature. Close LootDrop before manually installing/updating; back up your library first. Nothing was launched.";
+            UpdateStatusText.Text="Saved: " + path + "\nIts signed checksum and SHA-256 match the release. LootDrop has no Authenticode certificate, so Windows may say Unknown publisher. Close LootDrop before manually installing/updating; back up your library first. Nothing was launched.";
         }
         catch(OperationCanceledException){UpdateStatusText.Text="Download cancelled or timed out. The incomplete file was removed.";}
         catch(Exception){UpdateStatusText.Text="Download failed. Choose a writable local folder without an existing copy; check your connection and try again. Integrity failures are never installed.";}
