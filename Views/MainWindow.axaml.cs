@@ -26,6 +26,8 @@ namespace LootDrop.Views;
 public partial class MainWindow : Window
 {
     private static readonly HttpClient ImageHttp = SafeHttp.CreateClient();
+    /// <summary>Covers already downloaded this session; a refresh reuses them instead of downloading every cover again.</summary>
+    private static readonly CoverCache Covers = new();
     private readonly GamerPowerService _gameService = new();
     private readonly AdditionalGiveawayService _extraService = new();
     private readonly ClaimLinkService _linkService = new();
@@ -385,6 +387,7 @@ public partial class MainWindow : Window
             var finished = 0;
             var received = 0;
             var liveGames = new List<GameOffer>();
+            var liveKeys = new HashSet<string>(StringComparer.Ordinal);
             while (tasks.Count > 0)
             {
                 var completed = await Task.WhenAny(tasks);
@@ -416,24 +419,35 @@ public partial class MainWindow : Window
                 }
                 UpdateSourceHealth();
 
+                // Identity keys are computed once per offer and looked up in indexes, not rescanned for every incoming game.
+                var index = new OfferIndex(AllOffers);
+                var idCounts = new Dictionary<int, int>();
+                foreach (var game in offers) idCounts[game.Id] = idCounts.GetValueOrDefault(game.Id) + 1;
                 foreach (var game in offers)
                 {
-                    if (liveGames.Any(existing => OfferIdentity.Key(existing) == OfferIdentity.Key(game))) continue;
+                    var key = OfferIdentity.Key(game);
+                    if (!liveKeys.Add(key)) continue;
                     liveGames.Add(game);
-                    if (!_saved.ContainsKey(OfferIdentity.Key(game)) && game.ProviderId.Length != 0 && offers.Count(g => g.Id == game.Id) == 1 &&
+                    var uniqueId = idCounts[game.Id] == 1;
+                    if (!_saved.ContainsKey(key) && game.ProviderId.Length != 0 && uniqueId &&
                         _saved.Remove(OfferIdentity.LegacyKey(game.SourceName, game.Id), out var legacy))
-                        _saved[OfferIdentity.Key(game)] = legacy;
-                    if (_saved.TryGetValue(OfferIdentity.Key(game), out var saved))
+                        _saved[key] = legacy;
+                    if (_saved.TryGetValue(key, out var saved))
                     {
                         game.IsWishlisted = saved.IsWishlisted;
                         game.IsClaimed = saved.IsClaimed;
                         game.IsReportedNotFree = saved.IsReportedNotFree;
                         game.PlayStatus = saved.PlayStatus;
-                        _saved[OfferIdentity.Key(game)] = SavedGame.FromOffer(game);
+                        _saved[key] = SavedGame.FromOffer(game);
                     }
-                    var old = AllOffers.FirstOrDefault(existing => OfferIdentity.Key(existing) == OfferIdentity.Key(game) || (game.ProviderId.Length != 0 && existing.ProviderId.Length == 0 && existing.SourceName == game.SourceName && existing.Id == game.Id && offers.Count(g => g.Id == game.Id) == 1));
-                    if (old != null) AllOffers.Remove(old);
-                    AllOffers.Add(game);
+                    // The entry this game replaces: the same identity, or the same provider's listing saved before it had a native ID.
+                    // When both exist, the one earlier in the list goes, as before.
+                    var old = index.First(key);
+                    if (game.ProviderId.Length != 0 && uniqueId && index.FirstWithoutProviderId(game.SourceName, game.Id) is { } unkeyed &&
+                        (old == null || (!ReferenceEquals(old, unkeyed) && AllOffers.IndexOf(unkeyed) < AllOffers.IndexOf(old))))
+                        old = unkeyed;
+                    if (old != null) { AllOffers.Remove(old); index.Remove(old); }
+                    AllOffers.Add(game); index.Add(game, key);
                     received++;
                 }
 
@@ -473,6 +487,43 @@ public partial class MainWindow : Window
             RefreshButton.IsEnabled = true;
             SetTrayRefreshing(false);
             UpdateStats();
+        }
+    }
+
+    /// <summary>
+    /// The offers in <see cref="AllOffers"/> by identity key and, for those without a provider ID, by source and numeric ID,
+    /// each list in collection order, so merging a feed is linear instead of rescanning the whole list for every game.
+    /// </summary>
+    private sealed class OfferIndex
+    {
+        private readonly Dictionary<string, List<GameOffer>> _byKey = new(StringComparer.Ordinal);
+        private readonly Dictionary<(string Source, int Id), List<GameOffer>> _withoutProviderId = new();
+        private readonly Dictionary<GameOffer, string> _keys = new(ReferenceEqualityComparer.Instance);
+
+        public OfferIndex(IEnumerable<GameOffer> offers) { foreach (var offer in offers) Add(offer, OfferIdentity.Key(offer)); }
+
+        public void Add(GameOffer offer, string key)
+        {
+            _keys.TryAdd(offer, key);
+            Bucket(_byKey, key).Add(offer);
+            if (offer.ProviderId.Length == 0) Bucket(_withoutProviderId, (offer.SourceName, offer.Id)).Add(offer);
+        }
+
+        public void Remove(GameOffer offer)
+        {
+            if (!_keys.Remove(offer, out var key)) return;
+            if (_byKey.TryGetValue(key, out var same)) same.Remove(offer);
+            if (offer.ProviderId.Length == 0 && _withoutProviderId.TryGetValue((offer.SourceName, offer.Id), out var unkeyed)) unkeyed.Remove(offer);
+        }
+
+        public GameOffer? First(string key) => _byKey.TryGetValue(key, out var list) && list.Count > 0 ? list[0] : null;
+        public GameOffer? FirstWithoutProviderId(string source, int id) =>
+            _withoutProviderId.TryGetValue((source, id), out var list) && list.Count > 0 ? list[0] : null;
+
+        private static List<GameOffer> Bucket<TKey>(Dictionary<TKey, List<GameOffer>> map, TKey key) where TKey : notnull
+        {
+            if (!map.TryGetValue(key, out var list)) map[key] = list = new List<GameOffer>();
+            return list;
         }
     }
 
@@ -550,11 +601,16 @@ public partial class MainWindow : Window
         var tasks = games.Select(async game =>
         {
             if (!UrlSafety.TryImage(game.ImageUrl, out var uri)) return;
+            var url = uri.AbsoluteUri;
             await gate.WaitAsync(token);
             try
             {
-                var bytes = await SafeHttp.GetBytesAsync(ImageHttp, uri.AbsoluteUri, SafeImage.MaxBytes, token);
-                if (!token.IsCancellationRequested) game.CoverImage = SafeImage.Decode(bytes, 480);
+                if (!Covers.TryGet(url, out var bytes)) bytes = await SafeHttp.GetBytesAsync(ImageHttp, url, SafeImage.MaxBytes, token);
+                // Validating and decoding run off the UI thread; only the finished bitmap is handed to the offer.
+                var cover = await Task.Run(() => SafeImage.Decode(bytes, 480), token);
+                Covers.Add(url, bytes);
+                if (token.IsCancellationRequested) cover.Dispose();
+                else game.CoverImage = cover;
             }
             catch (Exception ex) { Debug.WriteLine($"Cover unavailable: {ex.Message}"); }
             finally { gate.Release(); }

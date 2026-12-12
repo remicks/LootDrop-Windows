@@ -12,6 +12,8 @@ public sealed class LocalLibraryService
 {
     private readonly string _path;
     private bool _loadFailed;
+    /// <summary>Today's daily snapshot as it was when this service last checked it; see <see cref="DailyBackupChecked"/>.</summary>
+    private (string? Path, DateTime WrittenUtc, long Length) _checkedDaily;
     private const int MaxLibraryBytes = 8 * 1024 * 1024;
     public string DataDirectory => Path.GetDirectoryName(_path)!;
 
@@ -87,10 +89,13 @@ public sealed class LocalLibraryService
         if (_loadFailed) throw new IOException("Saving disabled to preserve the unreadable library. Back it up and repair it before restarting.");
         Validate(state);
         CheckPaths();
-        if (File.Exists(_path))
+        // Saves run on every filter click and toggle, so the daily snapshot is made (and today's checked) only once: later saves
+        // today skip reading and parsing both the library and the snapshot while the snapshot file is unchanged.
+        if (File.Exists(_path) && !DailyBackupChecked())
         {
             var existing = SafeLocalFiles.Read(_path, MaxLibraryBytes);
             new LibraryTransferService(this).DailyBackup(existing);
+            RememberDailyBackup();
         }
         var bytes = JsonSerializer.SerializeToUtf8Bytes(state, new JsonSerializerOptions { WriteIndented = true });
         if (bytes.Length > MaxLibraryBytes) throw new IOException("Library exceeds 8 MiB.");
@@ -105,6 +110,22 @@ public sealed class LocalLibraryService
             File.Move(tempPath, _path, true);
         }
         finally { if (File.Exists(tempPath)) File.Delete(tempPath); }
+    }
+
+    private bool DailyBackupChecked()
+    {
+        var path = LibraryTransferService.DailyBackupPath(DataDirectory, DateTime.UtcNow);
+        if (_checkedDaily.Path != path) return false;
+        var info = new FileInfo(path);
+        return info.Exists && (info.Attributes & FileAttributes.ReparsePoint) == 0 &&
+            info.LastWriteTimeUtc == _checkedDaily.WrittenUtc && info.Length == _checkedDaily.Length;
+    }
+
+    private void RememberDailyBackup()
+    {
+        var path = LibraryTransferService.DailyBackupPath(DataDirectory, DateTime.UtcNow);
+        var info = new FileInfo(path);
+        _checkedDaily = info.Exists ? (path, info.LastWriteTimeUtc, info.Length) : default;
     }
 
     internal void ReplaceReviewed(LibraryState state)

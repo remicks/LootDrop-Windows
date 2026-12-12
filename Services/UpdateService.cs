@@ -46,7 +46,8 @@ public sealed class UpdateService
         return SelectRelease(bytes, includePrereleases);
     }
     public static bool IsNewer(UpdateRelease release, Version current) => Normalize(release.Version) > Normalize(current);
-    private static Version Normalize(Version v) => new(v.Major,v.Minor,Math.Max(0,v.Build),Math.Max(0,v.Revision));
+    // Release tags are three-part (Build-Tester-Releases only makes those), so a four-part tag can't be offered forever.
+    private static Version Normalize(Version v) => ReleaseVersion.Normalize(v);
     public static UpdateRelease? SelectRelease(byte[] bytes, bool includePrereleases)
     {
         if(bytes.Length > 2 * 1024 * 1024) throw new InvalidDataException("Update metadata is too large.");
@@ -59,7 +60,7 @@ public sealed class UpdateService
                 !item.TryGetProperty("prerelease",out var pre) || pre.ValueKind is not (JsonValueKind.True or JsonValueKind.False) ||
                 (!includePrereleases && pre.GetBoolean())) continue;
             var tag=Text(item,"tag_name");
-            if(!Regex.IsMatch(tag,@"^v?[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}(\.[0-9]{1,6})?$",RegexOptions.CultureInvariant) ||
+            if(!Regex.IsMatch(tag,@"^v?[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}$",RegexOptions.CultureInvariant) ||
                 !Version.TryParse(tag.TrimStart('v'),out var version)) continue;
             var page=ReleasesUrl + "/tag/" + tag;
             if(Text(item,"html_url") != page) continue;
@@ -95,7 +96,7 @@ public sealed class UpdateService
     }
     public async Task<string> DownloadAsync(UpdateRelease release,UpdateAsset asset,string folder,CancellationToken token,IProgress<int>? progress=null)
     {
-        if(!Regex.IsMatch(release.Tag,@"^v?[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}(\.[0-9]{1,6})?$",RegexOptions.CultureInvariant) ||
+        if(!Regex.IsMatch(release.Tag,@"^v?[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}$",RegexOptions.CultureInvariant) ||
             !Version.TryParse(release.Tag.TrimStart('v'),out var parsed) || Normalize(parsed)!=Normalize(release.Version) ||
             !release.Assets.Contains(asset) || !ValidAsset(release.Tag,release.Version,asset.Name,asset.Url,asset.Size,"sha256:"+asset.Sha256))
             throw new InvalidDataException("Unsupported release download.");

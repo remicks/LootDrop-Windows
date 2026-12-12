@@ -59,6 +59,10 @@ internal static class FeatureChecks083
         File.WriteAllBytes(Path.Combine(copy, "LootDrop.exe.update-abc"), NewExe); File.WriteAllBytes(Path.Combine(copy, "LootDrop.exe.failed-abc"), NewExe); File.WriteAllBytes(Path.Combine(copy, "LootDrop.exe.previous"), OldExe);
         PortableUpdater.CleanUp(copy);
         check(Directory.GetFiles(copy).Select(Path.GetFileName).OrderBy(n => n).SequenceEqual(new[] { "LootDrop.exe", "LootDrop.exe.previous" }), "Leftovers from an interrupted update are cleaned up, but never the previous version");
+        var data = Path.Combine(work, "data"); var downloads = Path.Combine(data, "Updates");
+        Directory.CreateDirectory(Path.Combine(downloads, "earlier")); File.WriteAllBytes(Path.Combine(downloads, "earlier", "LootDrop-v2-9.0.0-Setup.exe"), NewExe);
+        MainWindow.DeleteDownloadedUpdates(data); MainWindow.DeleteDownloadedUpdates(Path.Combine(work, "no-data-yet"));
+        check(Directory.Exists(downloads) && !Directory.EnumerateFileSystemEntries(downloads).Any(), "Installers and ZIPs that earlier updates downloaded are deleted at the next start");
         check(PortableUpdater.AfterUpdateProcess(new[] { "--after-update", "4242" }) == 4242 && PortableUpdater.AfterUpdateProcess(new[] { "--after-update", "x" }) == null && PortableUpdater.AfterUpdateProcess(new[] { "--tray" }) == null && PortableUpdater.AfterUpdateProcess(new[] { "--after-update" }) == null, "The restarted copy reads which process to wait for, and ignores anything else");
         var waited = Stopwatch.StartNew(); PortableUpdater.WaitForExit(int.MaxValue - 7);
         check(waited.Elapsed < TimeSpan.FromSeconds(5), "Waiting for an old copy that already exited returns at once");

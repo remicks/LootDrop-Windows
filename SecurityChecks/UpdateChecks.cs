@@ -31,7 +31,7 @@ internal static class UpdateChecks
         check(UpdateService.SelectRelease(Json(Release("v0.7.9"),Release("v0.7.10")),false)!.Tag=="v0.7.10","Version comparison is numeric, not lexical or response order");
         var release=Parse(Release());
         check(!UpdateService.IsNewer(release,new Version(0,8,0,0)) && !UpdateService.IsNewer(release,new Version(0,9,0)) && UpdateService.IsNewer(release,new Version(0,7,9)),"Equal, older and newer versions compare consistently across assembly revision forms");
-        foreach(var bad in new[]{"v../evil","v0.8.0-rc1","v0.8","v999999999.8.0"})
+        foreach(var bad in new[]{"v../evil","v0.8.0-rc1","v0.8","v999999999.8.0","v0.8.0.1"})
             check(UpdateService.SelectRelease(Json(Release(bad)),true)==null,"Unsupported or unsafe release tag is ignored");
         foreach(var url in new[]{"https://evil.com/file.exe","http://github.com/remicks/LootDrop-Windows/releases/download/v0.8.0/a.exe","https://github.com.evil.com/a","https://user@github.com/a","https://github.com/other/repo/releases/download/v0.8.0/a.exe","file:///C:/bad.exe"})
             check(Parse(Release(assetUrl:url)).Assets.Count==0,"Foreign/unsafe update package URL is not downloadable");

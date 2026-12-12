@@ -110,10 +110,13 @@ public sealed class LibraryTransferService(LocalLibraryService library)
         library.ReplaceReviewed(state);
         return state;
     }
+    /// <summary>Today's daily snapshot (UTC date), whether or not it exists yet.</summary>
+    internal static string DailyBackupPath(string root, DateTime utcNow) => Path.Combine(root, "Backups", DailyStem(utcNow) + ".json");
+    private static string DailyStem(DateTime utcNow) => "daily-" + utcNow.ToString("yyyyMMdd");
     public void DailyBackup(byte[] current)
     {
         Parse(current); // Never turn a corrupt library into the only normal recovery snapshot.
-        Backup(current, "daily-" + DateTime.UtcNow.ToString("yyyyMMdd"), skipExisting: true);
+        Backup(current, DailyStem(DateTime.UtcNow), skipExisting: true);
     }
     private void Backup(byte[] bytes, string stem, bool skipExisting = false)
     {

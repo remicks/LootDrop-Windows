@@ -10,8 +10,9 @@ namespace LootDrop.Services;
 /// </summary>
 public static class WindowsStartupService
 {
-    private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
-    private const string ValueName = "LootDrop";
+    // Same key, value name and command as setup's "Start with Windows" (Installation), so both agree.
+    private const string RunKey = Installation.DefaultRunKey;
+    private const string ValueName = Installation.RunValueName;
 
     public static bool IsEnabled()
     {
@@ -21,7 +22,7 @@ public static class WindowsStartupService
         if (string.IsNullOrWhiteSpace(process)) return false;
         var expected = Path.GetFileName(process).Equals("dotnet.exe", StringComparison.OrdinalIgnoreCase)
             ? $"\"{process}\" \"{Path.Combine(AppContext.BaseDirectory, "LootDrop.dll")}\" --tray"
-            : $"\"{process}\" --tray";
+            : Installation.StartupCommand(process);
         return string.Equals(registry?.GetValue(ValueName) as string, expected, StringComparison.OrdinalIgnoreCase);
     }
 
@@ -53,7 +54,7 @@ public static class WindowsStartupService
         }
         else
         {
-            command = $"\"{process}\" --tray";
+            command = Installation.StartupCommand(process);
         }
 
         registry.SetValue(ValueName, command, RegistryValueKind.String);

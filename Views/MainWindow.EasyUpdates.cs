@@ -77,6 +77,7 @@ public partial class MainWindow
         };
         if (_backgroundWork && !IsInstalledCopy) PortableUpdater.CleanUp(AppFolder);
         ReportFinishedUpdate();
+        if (_backgroundWork) { var data = _library.DataDirectory; _ = Task.Run(() => DeleteDownloadedUpdates(data)); }
         Opened += (_, _) =>
         {
             if (_backgroundWork && AutomaticCheckDue(checkUpdatesAutomatically, lastUpdateCheckUtc, DateTime.UtcNow))
@@ -95,6 +96,30 @@ public partial class MainWindow
         StatusText.Text = message; UpdateStatusText.Text = message;
         updatingFrom = updatingTo = "";
         SaveLibrary();
+    }
+
+    /// <summary>
+    /// Deletes the installers and ZIPs earlier updates downloaded into Updates\&lt;id&gt;; they're only needed until the update runs.
+    /// Runs at startup, when no update is in progress. A setup that is still running keeps its file, which goes next time.
+    /// </summary>
+    public static void DeleteDownloadedUpdates(string dataDirectory)
+    {
+        var root = Path.Combine(dataDirectory, "Updates");
+        try
+        {
+            if (!Directory.Exists(root) || File.GetAttributes(root).HasFlag(FileAttributes.ReparsePoint)) return;
+            foreach (var folder in Directory.EnumerateDirectories(root))
+            {
+                try
+                {
+                    // A link is removed without following it, so nothing outside the data folder is touched.
+                    if (File.GetAttributes(folder).HasFlag(FileAttributes.ReparsePoint)) Directory.Delete(folder);
+                    else Directory.Delete(folder, true);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 
     private async Task CheckForUpdatesQuietlyAsync()
@@ -272,7 +297,7 @@ public partial class MainWindow
         dialog.Content = new StackPanel { Margin = new Thickness(20), Spacing = 12, Children =
         {
             new TextBlock { Text = $"Install LootDrop {release.Tag}{(release.Prerelease ? " (tester prerelease)" : "")}?", FontWeight = FontWeight.Bold, FontSize = 16 },
-            new TextBlock { TextWrapping = TextWrapping.Wrap, Text = $"You have {UpdateService.CurrentVersionText}. LootDrop downloads {asset.Name} ({asset.Size / 1048576.0:0.#} MB) from GitHub, {what}. Your collection and settings are kept. This is an unsigned build, so Windows SmartScreen may ask you to confirm." },
+            new TextBlock { TextWrapping = TextWrapping.Wrap, Text = $"You have {UpdateService.CurrentVersionText}. LootDrop downloads {asset.Name} ({asset.Size / 1048576.0:0.#} MB) from GitHub, {what}. Your collection and settings are kept. LootDrop has signed checksums but no Authenticode certificate, so Windows SmartScreen may ask you to confirm." },
             new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Children = { cancel, install } }
         }};
         return await dialog.ShowDialog<bool>(this);

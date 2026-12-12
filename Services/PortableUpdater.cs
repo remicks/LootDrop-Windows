@@ -100,7 +100,7 @@ public static class PortableUpdater
         catch (Exception) { }
     }
 
-    private static Version Normalize(Version v) => new(v.Major, v.Minor, Math.Max(0, v.Build));
+    private static Version Normalize(Version v) => ReleaseVersion.Normalize(v);
 
     /// <summary>The "--after-update &lt;pid&gt;" switch the updated copy is started with, so it waits for the old one to exit.</summary>
     public static int? AfterUpdateProcess(string[] args)

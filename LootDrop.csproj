@@ -19,7 +19,7 @@
     <!-- LootDrop Setup is its own project; it links the shared theme, styles and Services\Installation.cs from here. -->
     <Compile Remove="Setup\**" /><AvaloniaXaml Remove="Setup\**" /><None Remove="Setup\**" /><EmbeddedResource Remove="Setup\**" />
     <Folder Include="Models\" />
-    <!-- Only ICOs and the selected local branding artwork are embedded; unused preview assets stay in source. -->
+    <!-- Only ICOs and the selected local branding artwork are embedded. -->
     <AvaloniaResource Include="Assets\Fonts\*.ttf" /><AvaloniaResource Include="Assets\Fonts\*-OFL.txt" />
     <AvaloniaResource Include="Assets\lootdrop-*.ico" /><AvaloniaResource Include="Assets\Branding\degenerates-inc-duo.png" />
   </ItemGroup>
@@ -34,7 +34,6 @@
       <PrivateAssets Condition="'$(Configuration)' != 'Debug'">All</PrivateAssets>
     </PackageReference>
     <PackageReference Include="SkiaSharp" Version="3.119.4" />
-    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
   </ItemGroup>
   <UsingTask TaskName="LootDrop.Build.EmbedIconResources" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
     <Task><Using Namespace="System"/><Code Type="Class" Language="cs" Source="$(MSBuildProjectDirectory)\build\EmbedIconResources.cs"/></Task>

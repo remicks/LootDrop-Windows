@@ -15,6 +15,9 @@
     <NuGetAudit>true</NuGetAudit>
     <NuGetAuditMode>all</NuGetAuditMode>
     <WarningsAsErrors>$(WarningsAsErrors);NU1900;NU1901;NU1902;NU1903;NU1904;NU1905</WarningsAsErrors>
+    <!-- The UI test and payload switches exist only in a test build (SetupTests=true), which Build-Tester-Releases.ps1 makes to run
+         the setup UI test. The Setup that ships is built without them. -->
+    <DefineConstants Condition="'$(SetupTests)' == 'true'">$(DefineConstants);SETUP_TESTS</DefineConstants>
   </PropertyGroup>
 
   <ItemGroup>

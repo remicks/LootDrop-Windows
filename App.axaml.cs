@@ -7,7 +7,6 @@ using System;
 using System.Linq;
 using Avalonia.Markup.Xaml;
 using LootDrop.Services;
-using LootDrop.ViewModels;
 using LootDrop.Views;
 using SkiaSharp;
 
@@ -109,7 +108,7 @@ public partial class App : Application
 
     private void CreateMainWindow(IClassicDesktopStyleApplicationLifetime desktop)
     {
-        _window = new MainWindow { DataContext = new MainViewModel() };
+        _window = new MainWindow();
         desktop.MainWindow = _window;
         _window.ApplySavedIcon();
         Instance?.ListenForShowRequests(() => Avalonia.Threading.Dispatcher.UIThread.Post(() => _window?.RestoreFromTray()));
