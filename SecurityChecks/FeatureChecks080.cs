@@ -76,7 +76,7 @@ internal static class FeatureChecks080
         check(TrayStatus.For(false,0,none,true)==TrayLook.Paused && TrayStatus.For(false,0,new[]{"Epic Games"},true)==TrayLook.FeedProblem && TrayStatus.Tip(false,0,none,true)=="LootDrop • Auto-refresh paused","A pause shows in the tray without hiding a feed problem");
         check(MainWindow.InstallerArguments.SequenceEqual(new[]{"--silent","--relaunch"}),"In-app installs use fixed setup switches that reopen LootDrop afterwards");
         var setup=File.ReadAllText(Path.Combine(FindRepo(),"Setup","SetupWindow.cs"));
-        check(setup.Contains("if (installed && options.Relaunch) Launch();"),"Setup reopens LootDrop only when asked with --relaunch, and only after a successful install");
+        check(setup.Contains("if (installed && options.Relaunch) Launch(installedFolder);") && setup.Contains("if (!installed) ReopenPrevious();"),"Setup reopens LootDrop only when asked with --relaunch: the new version after an install, the copy that's still there after a failed update");
         var build=File.ReadAllText(Path.Combine(FindRepo(),"Build-Tester-Releases.ps1"));
         check(build.Contains("'LootDrop-Data/README.txt'") && build.IndexOf("LootDrop-Data",StringComparison.Ordinal)>build.IndexOf("CreateFromDirectory",StringComparison.Ordinal),"Only the portable ZIP gets the LootDrop-Data folder");
 

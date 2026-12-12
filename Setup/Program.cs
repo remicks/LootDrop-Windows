@@ -6,6 +6,7 @@ using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
+using Avalonia.Threading;
 using LootDrop.Services;
 
 namespace LootDrop.Setup;
@@ -59,6 +60,8 @@ internal sealed class SetupApp : Application
     private static void ShowSetup(IClassicDesktopStyleApplicationLifetime desktop)
     {
         var window = new SetupWindow(Options);
+        // An error nothing else caught (in a click handler, say) ends on the Done page with the reason instead of closing setup mid-install.
+        Dispatcher.UIThread.UnhandledException += (_, e) => { e.Handled = true; window.ShowUnexpectedError(e.Exception); };
         window.Closed += (_, _) => desktop.Shutdown(window.ExitCode);
         desktop.MainWindow = window;
         window.Show();
