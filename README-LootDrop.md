@@ -38,7 +38,7 @@ Build fresh packages with:
 
 ```powershell
 .\Build-Tester-Releases.ps1 -Target Portable
-# Both outputs require a separately installed Inno Setup compiler:
+# Adds LootDrop Setup and runs its UI test (needs a desktop session):
 .\Build-Tester-Releases.ps1 -Target All
 ```
 
@@ -46,7 +46,7 @@ See BUILD-FOR-TESTERS.md. No bypass of Windows execution policy or security warn
 
 ## Data and identity
 
-Version 2 intentionally uses `%LOCALAPPDATA%\LootDrop\library.json` and its Backgrounds directory. Installed and portable version 2 share that directory. Startup uses HKCU Run value `LootDrop`; installer AppId and installation directory remain version 2's original identity. No beta path or data is used. The source ZIP contains no personal settings or game library.
+Version 2 intentionally uses `%LOCALAPPDATA%\LootDrop\library.json` and its Backgrounds directory. Installed and portable version 2 share that directory. Startup uses HKCU Run value `LootDrop`. LootDrop Setup registers `HKCU\...\Uninstall\LootDrop` and installs to `%LOCALAPPDATA%\Programs\LootDrop` by default, taking over installs made by the old Inno Setup installer in place. No beta path or data is used. The source ZIP contains no personal settings or game library.
 
 Local JSON is not encrypted and is not a credential store. This package does not certify external stores, API data or native dependencies as safe. Follow the audit's manual validation checklist before sharing executables.
 

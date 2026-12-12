@@ -34,7 +34,7 @@ dotnet run --project .\SecurityChecks\SecurityChecks.csproj -c Release --no-rest
 .\Build-Tester-Releases.ps1 -Target All
 ```
 
-Installer builds additionally require Inno Setup from its official source. The release script refreshes dependency advisories, fails on audit/restore errors and uses a fresh output directory. It does not install or launch the generated app.
+The installer is LootDrop Setup (`Setup\`), built by the same script with the portable ZIP embedded; its UI test runs during the build. The release script refreshes dependency advisories, fails on audit/restore errors and uses a fresh output directory. It does not install or launch the generated app.
 
 [Detailed project notes](README-LootDrop.md) · [Build instructions](BUILD-FOR-TESTERS.md) · [Artwork provenance](Assets/Branding/PROVENANCE.md)
 

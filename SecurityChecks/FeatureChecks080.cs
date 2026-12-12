@@ -74,9 +74,9 @@ internal static class FeatureChecks080
         check(NotificationWindow.Headline(1)=="1 new free game" && NotificationWindow.Body(new[]{"A","B","C","D"},6)=="A\nB\nC\n+3 more","Notification text names up to three games and counts the rest");
         var none=Array.Empty<string>();
         check(TrayStatus.For(false,0,none,true)==TrayLook.Paused && TrayStatus.For(false,0,new[]{"Epic Games"},true)==TrayLook.FeedProblem && TrayStatus.Tip(false,0,none,true)=="LootDrop • Auto-refresh paused","A pause shows in the tray without hiding a feed problem");
-        check(MainWindow.InstallerArguments.SequenceEqual(new[]{"/SILENT","/SUPPRESSMSGBOXES","/NORESTART","/CLOSEAPPLICATIONS","/RELAUNCH=1"}),"In-app installs use fixed installer switches that reopen LootDrop afterwards");
-        var iss=File.ReadAllText(Path.Combine(FindRepo(),"LootDrop-Installer.iss"));
-        check(iss.Contains("Check: RelaunchRequested") && iss.Contains("{param:relaunch|0}"),"The installer reopens LootDrop only when asked with /RELAUNCH=1");
+        check(MainWindow.InstallerArguments.SequenceEqual(new[]{"--silent","--relaunch"}),"In-app installs use fixed setup switches that reopen LootDrop afterwards");
+        var setup=File.ReadAllText(Path.Combine(FindRepo(),"Setup","SetupWindow.cs"));
+        check(setup.Contains("if (installed && options.Relaunch) Launch();"),"Setup reopens LootDrop only when asked with --relaunch, and only after a successful install");
         var build=File.ReadAllText(Path.Combine(FindRepo(),"Build-Tester-Releases.ps1"));
         check(build.Contains("'LootDrop-Data/README.txt'") && build.IndexOf("LootDrop-Data",StringComparison.Ordinal)>build.IndexOf("CreateFromDirectory",StringComparison.Ordinal),"Only the portable ZIP gets the LootDrop-Data folder");
 
@@ -90,7 +90,7 @@ internal static class FeatureChecks080
     private static string FindRepo()
     {
         var dir=new DirectoryInfo(AppContext.BaseDirectory);
-        while(dir!=null && !File.Exists(Path.Combine(dir.FullName,"LootDrop-Installer.iss"))) dir=dir.Parent;
+        while(dir!=null && !File.Exists(Path.Combine(dir.FullName,"LootDrop.csproj"))) dir=dir.Parent;
         return dir?.FullName ?? throw new DirectoryNotFoundException("Repository root not found.");
     }
 

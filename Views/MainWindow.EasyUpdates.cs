@@ -182,8 +182,8 @@ public partial class MainWindow
         return suffix == null ? null : _availableUpdate.Assets.FirstOrDefault(a => a.Name.EndsWith(suffix, StringComparison.Ordinal));
     }
 
-    /// <summary>Fixed installer switches: no prompts, close LootDrop if needed, reopen it afterwards.</summary>
-    public static IReadOnlyList<string> InstallerArguments { get; } = new[] { "/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS", "/RELAUNCH=1" };
+    /// <summary>Fixed LootDrop Setup switches: install over this copy without questions once LootDrop has closed, then reopen it.</summary>
+    public static IReadOnlyList<string> InstallerArguments => SetupOptions.UpdateArguments;
 
     /// <summary>Lets the checks confirm without a dialog; null shows the real one.</summary>
     internal Func<UpdateRelease, UpdateAsset, Task<bool>>? ConfirmInstallOverride { get; set; }

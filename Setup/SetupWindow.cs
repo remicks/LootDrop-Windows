@@ -1,0 +1,463 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Runtime.Versioning;
+using System.Threading;
+using System.Threading.Tasks;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Platform;
+using Avalonia.Platform.Storage;
+using Avalonia.Styling;
+using Avalonia.Threading;
+using LootDrop.Services;
+using Microsoft.Win32;
+
+namespace LootDrop.Setup;
+
+/// <summary>
+/// Themed per-user installer, the Avalonia twin of RustyLlama's: welcome, install options, progress and finish.
+/// With --silent (or the Inno switches older LootDrop versions pass) it installs over the existing copy without questions.
+/// </summary>
+[SupportedOSPlatform("windows")]
+internal sealed class SetupWindow : Window
+{
+    private enum Page { Welcome, Options, Installing, Done }
+    private const string TestRoot = @"Software\LootDrop-Tests\setup-ui";
+    private static readonly Version SetupVersion = Normalize(typeof(SetupWindow).Assembly.GetName().Version ?? new Version(0, 0, 0));
+    private static string VersionText => SetupVersion.ToString(3);
+
+    private readonly SetupOptions options;
+    private readonly string? uiTestFolder;
+    private readonly Installation install;
+    private readonly string? existing;
+    private Page page = Page.Welcome;
+    private readonly Panel host = new();
+    private readonly Dictionary<Page, Control> pages = new();
+    private readonly TextBlock heading = new() { FontSize = 26, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 0, 0, 6), TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock intro = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 18) };
+    private readonly Button back = new() { Content = "Back", MinWidth = 90 }, next = new() { Content = "Next", MinWidth = 110 }, cancel = new() { Content = "Cancel", MinWidth = 90 };
+    // Options
+    private readonly TextBox folder = new();
+    private readonly CheckBox startMenu = new() { Content = "Start menu shortcut", IsChecked = true }, desktop = new() { Content = "Desktop shortcut", IsChecked = true },
+        startup = new() { Content = "Start LootDrop in the tray when I sign in to Windows" }, launch = new() { Content = "Open LootDrop when setup finishes", IsChecked = true };
+    // Installing
+    private readonly ProgressBar bar = new() { Height = 8, Minimum = 0, Maximum = 100, Margin = new Thickness(0, 4, 0, 10) };
+    private readonly TextBlock status = new() { TextWrapping = TextWrapping.Wrap };
+    private readonly TextBox log = new() { IsReadOnly = true, TextWrapping = TextWrapping.Wrap, AcceptsReturn = true, Height = 210, Margin = new Thickness(0, 12, 0, 0), FontSize = 12 };
+    private readonly TextBlock doneText = new() { TextWrapping = TextWrapping.Wrap };
+    private CancellationTokenSource? work;
+    private string installedFolder = "";
+    private bool installed, silentTest;
+    /// <summary>No questions: --silent, or the UI test's quiet-update pass.</summary>
+    private bool Silent => options.Silent || silentTest;
+
+    /// <summary>0 when LootDrop was installed, 1602 when setup was cancelled before anything changed, 1603 when it failed.</summary>
+    public int ExitCode { get; private set; } = Installation.ExitCancelled;
+
+    internal SetupWindow(SetupOptions options)
+    {
+        this.options = options;
+        uiTestFolder = options.UiTestFolder is { } test ? Path.GetFullPath(test) : null;
+        var testing = uiTestFolder != null;
+        // UI tests install into a throwaway folder with redirected registry keys and shortcut folders.
+        install = testing ? new Installation
+        {
+            UninstallKey = TestRoot + @"\Uninstall\" + Installation.KeyName, InnoUninstallKey = TestRoot + @"\Uninstall\" + Installation.InnoAppId + "_is1",
+            RunKey = TestRoot + @"\Run", StartMenuFolder = Path.Combine(uiTestFolder!, "start"), DesktopFolder = Path.Combine(uiTestFolder!, "desktop")
+        } : new Installation();
+        if (testing) PrepareUiTest();
+        existing = install.ExistingFolder();
+        Title = "LootDrop " + VersionText + " setup"; Width = 780; Height = 600; CanResize = false; CanMaximize = false;
+        WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        try { using var icon = AssetLoader.Open(new Uri(SetupApp.ResourceRoot + "Assets/lootdrop-purple.ico")); Icon = new WindowIcon(icon); } catch (Exception) { }
+        Background = Brush("AppBackgroundBrush"); Foreground = Brush("PrimaryTextBrush"); FontFamily = SetupApp.InterfaceFont; FontSize = 14;
+        intro.Foreground = Brush("MutedTextBrush"); bar.Foreground = Brush("AccentBrush"); bar.Background = Brush("InputBrush");
+        Styles.Add(new Style(x => x.OfType<Button>().Class("quiet")) { Setters = { new Setter(BackgroundProperty, Brushes.Transparent), new Setter(ForegroundProperty, Brush("MutedTextBrush")) } });
+
+        folder.Text = options.Folder ?? existing ?? (testing ? Path.Combine(uiTestFolder!, "Programs", "LootDrop") : Installation.DefaultFolder);
+        if (existing != null) { startMenu.IsChecked = File.Exists(install.StartMenuShortcut); desktop.IsChecked = File.Exists(install.DesktopShortcut); }
+        startup.IsChecked = install.StartsWithWindows();
+        pages[Page.Welcome] = Welcome(); pages[Page.Options] = Options(); pages[Page.Installing] = Installing(); pages[Page.Done] = Done();
+        foreach (var p in pages.Values) host.Children.Add(p);
+
+        next.Classes.Add("selected"); cancel.Classes.Add("quiet");
+        var buttons = new DockPanel { Margin = new Thickness(0, 16, 0, 0), LastChildFill = false };
+        DockPanel.SetDock(cancel, Dock.Left); DockPanel.SetDock(next, Dock.Right); DockPanel.SetDock(back, Dock.Right);
+        buttons.Children.Add(cancel); buttons.Children.Add(next); buttons.Children.Add(back);
+        back.Click += (_, _) => Go(page - 1);
+        next.Click += async (_, _) => await NextAsync();
+        cancel.Click += (_, _) => { work?.Cancel(); if (page != Page.Installing) Close(); };
+        var content = new DockPanel { Margin = new Thickness(30, 26, 30, 22) };
+        var top = new StackPanel { Children = { heading, intro } };
+        DockPanel.SetDock(top, Dock.Top); DockPanel.SetDock(buttons, Dock.Bottom);
+        content.Children.Add(top); content.Children.Add(buttons); content.Children.Add(host);
+        var brand = Brand();
+        var root = new DockPanel { Background = Background };
+        DockPanel.SetDock(brand, Dock.Left); root.Children.Add(brand); root.Children.Add(content);
+        Content = root;
+        Closing += (_, e) => { if (page == Page.Installing && work != null) { e.Cancel = true; work.Cancel(); } };
+        Go(Page.Welcome);
+        if (testing) Opened += async (_, _) => await RunUiTestAsync();
+        else if (options.Silent) Opened += async (_, _) => await RunSilentAsync();
+    }
+
+    private static IBrush Brush(string key) => Application.Current!.Resources.TryGetResource(key, null, out var value) && value is IBrush brush ? brush : Brushes.Gray;
+    private static Version Normalize(Version v) => new(v.Major, v.Minor, Math.Max(0, v.Build));
+    private static TextBlock Muted(string text, double top = 6) => new() { Text = text, TextWrapping = TextWrapping.Wrap, FontSize = 12, Margin = new Thickness(0, top, 0, 0), Foreground = Brush("MutedTextBrush") };
+
+    /// <summary>Left brand panel, like LootDrop's navigation: name, tagline, logo, version and who made it.</summary>
+    private Control Brand()
+    {
+        var panel = new DockPanel();
+        var maker = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 7 };
+        var emblem = new Border { Width = 30, Height = 30, Background = Brushes.Black, CornerRadius = new CornerRadius(6), ClipToBounds = true };
+        try { using var duo = AssetLoader.Open(new Uri(SetupApp.ResourceRoot + "Assets/Branding/degenerates-inc-duo.png")); emblem.Child = new Image { Source = new Bitmap(duo), Stretch = Stretch.Uniform }; } catch (Exception) { }
+        maker.Children.Add(emblem);
+        maker.Children.Add(new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 1, Children =
+        {
+            new TextBlock { Text = "MADE BY", FontSize = 8, Foreground = Brush("MutedTextBrush") },
+            new TextBlock { Text = "Degenerates Inc.", FontSize = 11 }
+        } });
+        DockPanel.SetDock(maker, Dock.Bottom); panel.Children.Add(maker);
+        var stack = new StackPanel();
+        stack.Children.Add(new TextBlock { Text = "LOOTDROP", FontSize = 30, FontWeight = FontWeight.Black, Foreground = Brush("TextAccentBrush") });
+        stack.Children.Add(new TextBlock { Text = "YOUR FREE GAME RADAR", FontSize = 10, Foreground = Brush("MutedTextBrush"), Margin = new Thickness(2, 2, 0, 24) });
+        try
+        {
+            using var logo = AssetLoader.Open(new Uri(SetupApp.ResourceRoot + "Assets/lootdrop-purple.png"));
+            stack.Children.Add(new Border { Width = 150, Height = 150, CornerRadius = new CornerRadius(30), ClipToBounds = true, HorizontalAlignment = HorizontalAlignment.Left,
+                Child = new Image { Source = new Bitmap(logo), Stretch = Stretch.UniformToFill } });
+        }
+        catch (Exception) { }
+        stack.Children.Add(new TextBlock { Text = "Version " + VersionText + "\nInstalls for this Windows user.\nNo administrator rights needed.", FontSize = 11, LineHeight = 17, Margin = new Thickness(2, 22, 0, 0), Foreground = Brush("MutedTextBrush") });
+        panel.Children.Add(stack);
+        return new Border { Width = 220, Padding = new Thickness(22, 28, 18, 22), BorderThickness = new Thickness(0, 0, 1, 0), Background = Brush("SidebarBrush"), BorderBrush = Brush("BorderBrush"), Child = panel };
+    }
+
+    private Control Welcome()
+    {
+        var panel = new StackPanel();
+        foreach (var line in new[] { "Finds free game giveaways from Epic Games, Steam, GOG and more.", "Keeps your wishlist and claimed games on this PC.",
+            "Shows which claimed games are installed and starts them with Play.", "Waits in the tray and tells you when new free games arrive." })
+            panel.Children.Add(new TextBlock { Text = "•  " + line, Margin = new Thickness(0, 0, 0, 8), TextWrapping = TextWrapping.Wrap });
+        if (existing != null)
+            panel.Children.Add(Muted("LootDrop is already installed in " + existing + ". Setup will update it and keep your collection and settings." +
+                (install.IsInnoInstall(existing) ? " It also replaces the old installer, so LootDrop keeps a single entry in Installed apps." : ""), 14));
+        return panel;
+    }
+
+    private Control Options()
+    {
+        var panel = new StackPanel();
+        panel.Children.Add(new TextBlock { Text = "Install folder", Margin = new Thickness(0, 0, 0, 6) });
+        var browse = new Button { Content = "Browse…", Margin = new Thickness(8, 0, 0, 0) };
+        browse.Click += async (_, _) =>
+        {
+            var chosen = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = "Choose where to install LootDrop", AllowMultiple = false });
+            if (chosen.Count == 0 || chosen[0].TryGetLocalPath() is not { } path) return;
+            folder.Text = File.Exists(Path.Combine(path, Installation.ExeName)) || Path.GetFileName(Path.TrimEndingDirectorySeparator(path)).Equals("LootDrop", StringComparison.OrdinalIgnoreCase)
+                ? path : Path.Combine(path, "LootDrop");
+        };
+        var row = new DockPanel(); DockPanel.SetDock(browse, Dock.Right); row.Children.Add(browse); row.Children.Add(folder); panel.Children.Add(row);
+        panel.Children.Add(Muted("Your collection and settings are kept separately in %LOCALAPPDATA%\\LootDrop, so updating or uninstalling never touches them."));
+        if (Application.Current!.TryFindResource("PreferenceSwitch", out var theme) && theme is ControlTheme switchTheme)
+            foreach (var box in new[] { startMenu, desktop, startup, launch }) box.Theme = switchTheme;
+        foreach (var box in new[] { startMenu, desktop, startup, launch })
+        { box.Margin = new Thickness(0, box == startMenu ? 20 : 0, 0, 10); panel.Children.Add(box); }
+        return panel;
+    }
+
+    private Control Installing() => new StackPanel { Children = { status, bar, log } };
+    private Control Done() => new StackPanel { Children = { doneText } };
+
+    private void Go(Page target)
+    {
+        page = target;
+        foreach (var (key, element) in pages) element.IsVisible = key == target;
+        (heading.Text, intro.Text) = target switch
+        {
+            Page.Welcome => ((existing != null ? "Update LootDrop to " : "Install LootDrop ") + VersionText, "Your free game radar: discover giveaways and build your collection."),
+            Page.Options => ("Where and how", "Choose the install folder and shortcuts."),
+            Page.Installing => (existing != null ? "Updating" : "Installing", "This only takes a moment."),
+            _ => ("All set", installed ? "LootDrop is ready." : ""),
+        };
+        back.IsVisible = target == Page.Options;
+        next.Content = target switch { Page.Welcome => "Get started", Page.Options => existing != null ? "Update" : "Install", Page.Done => "Finish", _ => "Next" };
+        next.IsEnabled = target != Page.Installing; cancel.IsVisible = target != Page.Done;
+    }
+
+    private async Task NextAsync()
+    {
+        switch (page)
+        {
+            case Page.Welcome: Go(Page.Options); break;
+            case Page.Options:
+                var path = (folder.Text ?? "").Trim();
+                if (!Installation.IsSafeTarget(path)) { await TellAsync("Install folder", "Choose a dedicated folder for LootDrop (for example " + Installation.DefaultFolder + ")."); return; }
+                if (!Installation.IsEmptyOrExistingInstall(Path.GetFullPath(path))) { await TellAsync("Install folder", "That folder already has other files in it. Choose an empty folder or an existing LootDrop folder (for example " + Installation.DefaultFolder + ")."); return; }
+                Go(Page.Installing); await InstallAsync(); break;
+            case Page.Done:
+                if (installed && launch.IsChecked == true && uiTestFolder == null) Launch();
+                Close(); break;
+        }
+    }
+
+    private void Launch()
+    {
+        var exe = Path.Combine(installedFolder, Installation.ExeName);
+        if (!File.Exists(exe)) return;
+        try { Process.Start(new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = installedFolder })?.Dispose(); }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException) { }
+    }
+
+    private void Log(string line) { log.Text = (log.Text ?? "") + line + Environment.NewLine; log.CaretIndex = log.Text.Length; status.Text = line; }
+    private Stream? Payload() => options.Payload != null ? File.OpenRead(options.Payload) : typeof(SetupWindow).Assembly.GetManifestResourceStream("LootDrop-app.zip");
+
+    private static List<Process> RunningCopies(string target)
+    {
+        var prefix = Path.TrimEndingDirectorySeparator(target) + Path.DirectorySeparatorChar;
+        var found = new List<Process>();
+        foreach (var process in Process.GetProcessesByName("LootDrop"))
+        {
+            try { if (process.MainModule?.FileName is { } file && file.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) { found.Add(process); continue; } }
+            catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException) { }
+            process.Dispose();
+        }
+        return found;
+    }
+
+    /// <summary>Waits for LootDrop running from the install folder to exit: asks interactively, waits quietly (up to a minute) when silent.</summary>
+    private async Task WaitForLootDropToCloseAsync(string target, CancellationToken token)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(60);
+        while (true)
+        {
+            var running = RunningCopies(target);
+            var any = running.Count > 0;
+            foreach (var p in running) p.Dispose();
+            if (!any) return;
+            if (Silent)
+            {
+                if (DateTime.UtcNow > deadline) throw new InvalidOperationException("LootDrop is still running from " + target + ". Exit it from its tray menu and run setup again.");
+                Log("Waiting for LootDrop to close…");
+                await Task.Delay(1000, token);
+                continue;
+            }
+            if (!await AskAsync("Close LootDrop", "LootDrop is running from " + target + ".\n\nChoose Exit LootDrop from its tray menu, then press Try again.", "Try again", "Cancel setup"))
+                throw new OperationCanceledException();
+        }
+    }
+
+    private async Task InstallAsync()
+    {
+        work = new CancellationTokenSource();
+        var target = Path.TrimEndingDirectorySeparator(Path.GetFullPath((folder.Text ?? "").Trim()));
+        var temp = Path.Combine(Path.GetTempPath(), "LootDrop-setup-" + Guid.NewGuid().ToString("N"));
+        var updating = File.Exists(Path.Combine(target, Installation.ExeName));
+        try
+        {
+            await WaitForLootDropToCloseAsync(target, work.Token);
+            Directory.CreateDirectory(temp);
+            Log("Unpacking LootDrop " + VersionText + "…"); bar.Value = 5;
+            var zip = Path.Combine(temp, "app.zip");
+            await using (var payload = Payload() ?? throw new InvalidOperationException("This setup file does not contain LootDrop. Download the Setup file again from the releases page."))
+            await using (var output = File.Create(zip)) await payload.CopyToAsync(output, work.Token);
+            bar.Value = 25;
+            Log(updating ? "Updating the program files in " + target + "…" : "Copying program files to " + target + "…");
+            var token = work.Token;
+            await Task.Run(() => Installation.InstallFiles(zip, target, temp, SetupVersion), token);
+            installedFolder = target; installed = true; bar.Value = 70;
+            if (install.IsInnoInstall(target) || Directory.EnumerateFiles(target, "unins*").Any())
+            {
+                Log("Replacing the old installer's uninstaller and Installed apps entry…");
+                install.RemoveInnoLeftovers(target);
+            }
+            Log("Adding shortcuts and the Installed apps entry…");
+            long bytes = Directory.EnumerateFiles(target, "*", SearchOption.AllDirectories).Sum(f => new FileInfo(f).Length);
+            install.Register(target, bytes, SetupVersion);
+            if (!Silent || !updating)
+            {
+                install.CreateShortcuts(target, startMenu.IsChecked == true, desktop.IsChecked == true);
+                install.SetStartWithWindows(target, startup.IsChecked == true);
+            }
+            else if (install.StartsWithWindows()) install.SetStartWithWindows(target, true); // keep it, pointing at this copy
+            bar.Value = 100;
+            Log("LootDrop " + VersionText + " is installed.");
+            if (uiTestFolder != null) { await Task.Delay(100); Snap("3-installing"); }
+            ExitCode = Installation.ExitSuccess;
+            doneText.Text = "LootDrop " + VersionText + " is installed in " + target + "." +
+                "\n\nYour collection and settings are in %LOCALAPPDATA%\\LootDrop" + (updating ? " and were kept." : ". The first time LootDrop opens, a short setup helps you pick a look and the stores you play on.") +
+                "\n\nUninstall any time from Windows Settings > Apps > Installed apps.";
+        }
+        catch (OperationCanceledException)
+        {
+            ExitCode = installed ? Installation.ExitSuccess : Installation.ExitCancelled;
+            Log("Setup was cancelled.");
+            doneText.Text = installed ? "Setup stopped after installing the program files. Run setup again to finish." : "Setup was cancelled. Nothing was installed or changed.";
+            launch.IsChecked = false;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or InvalidDataException or System.Security.SecurityException)
+        {
+            ExitCode = Installation.ExitFailed;
+            Log("Setup failed: " + ex.Message);
+            doneText.Text = "LootDrop could not be " + (updating ? "updated" : "installed") + ":\n" + ex.Message + (installed ? "" : "\n\nNo program files were changed.");
+            launch.IsChecked = false;
+        }
+        finally
+        {
+            work.Dispose(); work = null;
+            try { Directory.Delete(temp, true); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        }
+        Go(Page.Done);
+    }
+
+    /// <summary>--silent: the in-app updater's one-step install over the existing copy, then (with --relaunch) LootDrop reopens.</summary>
+    private async Task RunSilentAsync()
+    {
+        startup.IsChecked = install.StartsWithWindows();
+        if (!Installation.IsSafeTarget(folder.Text ?? "") || !Installation.IsEmptyOrExistingInstall(Path.GetFullPath(folder.Text!.Trim())))
+        { ExitCode = Installation.ExitFailed; Close(); return; }
+        Go(Page.Installing);
+        await InstallAsync();
+        if (installed && options.Relaunch) Launch();
+        Close();
+    }
+
+    private Task TellAsync(string title, string message) => AskAsync(title, message, "OK", null);
+
+    /// <summary>A small dialog in setup's own look.</summary>
+    private async Task<bool> AskAsync(string title, string message, string ok, string? cancelText)
+    {
+        var dialog = new Window
+        {
+            Title = title, Width = 460, SizeToContent = SizeToContent.Height, CanResize = false, CanMinimize = false, CanMaximize = false, ShowInTaskbar = false,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner, Icon = Icon, Background = Background, Foreground = Foreground, FontFamily = FontFamily, FontSize = 14
+        };
+        var yes = new Button { Content = ok, MinWidth = 100, IsDefault = true }; yes.Classes.Add("selected");
+        yes.Click += (_, _) => dialog.Close(true);
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 8 };
+        if (cancelText != null) { var no = new Button { Content = cancelText, MinWidth = 100, IsCancel = true }; no.Classes.Add("quiet"); no.Click += (_, _) => dialog.Close(false); buttons.Children.Add(no); }
+        buttons.Children.Add(yes);
+        dialog.Content = new StackPanel { Margin = new Thickness(24, 20), Spacing = 16, Children =
+        {
+            new TextBlock { Text = title, FontSize = 18, FontWeight = FontWeight.SemiBold },
+            new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap },
+            buttons
+        } };
+        return await dialog.ShowDialog<bool>(this);
+    }
+
+    // ---------- --ui-test <folder> ----------
+
+    /// <summary>A fake Inno Setup install of 0.8.3 in the test folder, registered under the redirected test keys, so the test covers taking it over.</summary>
+    private void PrepareUiTest()
+    {
+        Registry.CurrentUser.DeleteSubKeyTree(@"Software\LootDrop-Tests", false);
+        if (Directory.Exists(uiTestFolder)) Directory.Delete(uiTestFolder!, true);
+        CreateFakeInnoInstall();
+    }
+
+    private string CreateFakeInnoInstall()
+    {
+        var old = Path.Combine(uiTestFolder!, "Programs", "LootDrop");
+        Directory.CreateDirectory(old);
+        File.WriteAllText(Path.Combine(old, Installation.ExeName), "old LootDrop 0.8.3 placeholder");
+        File.WriteAllText(Path.Combine(old, "unins000.exe"), "old Inno uninstaller placeholder");
+        File.WriteAllText(Path.Combine(old, "unins000.dat"), "old Inno uninstall log placeholder");
+        using var inno = Registry.CurrentUser.CreateSubKey(install.InnoUninstallKey);
+        inno.SetValue("InstallLocation", old + "\\"); inno.SetValue("DisplayVersion", "0.8.3"); inno.SetValue("DisplayName", "LootDrop Version 2 0.8.3");
+        inno.SetValue("UninstallString", "\"" + Path.Combine(old, "unins000.exe") + "\"");
+        // Inno always made a Start menu shortcut; the desktop one was opt-in.
+        Shortcut.Create(install.StartMenuShortcut, Path.Combine(old, Installation.ExeName), old, "LootDrop");
+        return old;
+    }
+
+    private void Snap(string name)
+    {
+        if (Content is not Control root) return;
+        root.UpdateLayout();
+        var size = new PixelSize(Math.Max(1, (int)Math.Ceiling(root.Bounds.Width)), Math.Max(1, (int)Math.Ceiling(root.Bounds.Height)));
+        using var bitmap = new RenderTargetBitmap(size, new Vector(96, 96));
+        bitmap.Render(root);
+        bitmap.Save(Path.Combine(uiTestFolder!, "setup-" + name + ".png"), new PngBitmapEncoderOptions());
+    }
+
+    /// <summary>
+    /// --ui-test &lt;folder&gt;: walks every page, takes over a fake Inno install, installs the real payload into the folder with
+    /// redirected registry keys and shortcut folders, saves a PNG per page, uninstalls and writes setup-ui-result.txt (PASS or FAIL).
+    /// </summary>
+    private async Task RunUiTestAsync()
+    {
+        var result = Path.Combine(uiTestFolder!, "setup-ui-result.txt");
+        var passed = false;
+        try
+        {
+            void Expect(bool ok, string what) { if (!ok) throw new InvalidOperationException(what + "\n\nLog:\n" + log.Text); }
+            await Task.Delay(400);
+            Expect(existing != null && heading.Text!.StartsWith("Update", StringComparison.Ordinal), "The fake Inno install was not detected");
+            Snap("1-welcome");
+            await NextAsync(); Expect(startMenu.IsChecked == true && desktop.IsChecked == false, "Existing shortcuts were not detected");
+            startup.IsChecked = true; await Task.Delay(150); Snap("2-options");
+            Expect(page == Page.Options && back.IsVisible && (string?)next.Content == "Update", "Options page buttons are wrong");
+            await NextAsync(); await Task.Delay(150); Snap("4-done");
+            var folderPath = installedFolder;
+            var exe = Path.Combine(folderPath, Installation.ExeName);
+            Expect(page == Page.Done && installed && ExitCode == Installation.ExitSuccess, "Install did not complete");
+            Expect(Installation.ProgramVersion(exe) == SetupVersion, "Installed LootDrop.exe is not version " + VersionText);
+            Expect(!Directory.Exists(Path.Combine(folderPath, Installation.PortableDataFolder)), "The portable LootDrop-Data folder was installed");
+            Expect(!Directory.EnumerateFiles(folderPath, "unins*").Any(), "Old Inno uninstaller files were left behind");
+            Expect(Registry.CurrentUser.OpenSubKey(install.InnoUninstallKey) == null, "The old Inno Installed apps entry was left behind");
+            Expect(Installation.ReadProgramFiles(folderPath)?.Contains(Installation.ExeName) == true, "The program-file list is missing");
+            using (var key = Registry.CurrentUser.OpenSubKey(install.UninstallKey))
+            {
+                Expect(key != null, "No Installed apps entry");
+                Expect(key!.GetValue("DisplayName") as string == "LootDrop" && key.GetValue("DisplayVersion") as string == VersionText && key.GetValue("Publisher") as string == Installation.Publisher, "Installed apps name, version or publisher is wrong");
+                Expect(Installation.SameFolder((string)key.GetValue("InstallLocation")!, folderPath), "InstallLocation is wrong");
+                Expect(key.GetValue("UninstallString") as string == "\"" + exe + "\" --uninstall" && key.GetValue("QuietUninstallString") as string == "\"" + exe + "\" --uninstall --quiet", "Uninstall command is wrong");
+            }
+            Expect(install.ExistingFolder() is { } found && Installation.SameFolder(found, folderPath), "Setup does not find its own install");
+            Expect(File.Exists(install.StartMenuShortcut) && Shortcut.TargetOf(install.StartMenuShortcut) is { } link && link.Equals(exe, StringComparison.OrdinalIgnoreCase), "Start menu shortcut is missing or wrong");
+            Expect(!File.Exists(install.DesktopShortcut), "A desktop shortcut was added although the old install had none");
+            using (var run = Registry.CurrentUser.OpenSubKey(install.RunKey))
+                Expect(run?.GetValue(Installation.RunValueName) as string == install.RunCommand(folderPath), "Start with Windows was not set");
+            install.Uninstall(folderPath, Path.Combine(uiTestFolder!, "trash"));
+            Expect(!Directory.Exists(folderPath), "Uninstall left the install folder");
+            Expect(install.ExistingFolder() == null && Registry.CurrentUser.OpenSubKey(install.UninstallKey) == null, "Uninstall left the Installed apps entry");
+            Expect(!File.Exists(install.StartMenuShortcut) && !File.Exists(install.DesktopShortcut), "Uninstall left shortcuts");
+            using (var run = Registry.CurrentUser.OpenSubKey(install.RunKey))
+                Expect(run?.GetValue(Installation.RunValueName) == null, "Uninstall left Start with Windows");
+
+            // The quiet update LootDrop's in-app updater runs (0.8.3 passes /SILENT /RELAUNCH=1), over another fake Inno install.
+            var quiet = SetupOptions.Parse(new[] { "/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS", "/RELAUNCH=1" });
+            Expect(quiet.Silent && quiet.Relaunch, "The old installer's update switches are not understood");
+            var old = CreateFakeInnoInstall();
+            silentTest = true; installed = false; installedFolder = ""; ExitCode = Installation.ExitCancelled;
+            folder.Text = install.ExistingFolder(); desktop.IsChecked = true; startup.IsChecked = false;
+            Go(Page.Installing); await InstallAsync();
+            Expect(installed && ExitCode == Installation.ExitSuccess && Installation.SameFolder(installedFolder, old), "The quiet update did not complete");
+            Expect(Installation.ProgramVersion(Path.Combine(old, Installation.ExeName)) == SetupVersion && !Directory.EnumerateFiles(old, "unins*").Any() &&
+                Registry.CurrentUser.OpenSubKey(install.InnoUninstallKey) == null && install.ExistingFolder() is { } quietFound && Installation.SameFolder(quietFound, old),
+                "The quiet update did not take over the Inno install");
+            Expect(File.Exists(install.StartMenuShortcut) && !File.Exists(install.DesktopShortcut) && !install.StartsWithWindows(), "The quiet update changed the user's shortcuts or startup choice");
+            install.Uninstall(old, Path.Combine(uiTestFolder!, "trash"));
+            Expect(!Directory.Exists(old) && install.ExistingFolder() == null, "Uninstall after the quiet update did not clean up");
+            File.WriteAllText(result, "PASS: LootDrop Setup " + VersionText + ": welcome, options, installing and done pages; takeover of an Inno install; files, shortcuts, " +
+                "start with Windows, Installed apps entry and uninstall; quiet in-app update with the old installer's switches (test registry keys and folders only).");
+            passed = true;
+        }
+        catch (Exception ex) { File.WriteAllText(result, "FAIL: " + ex); }
+        finally
+        {
+            try { Registry.CurrentUser.DeleteSubKeyTree(@"Software\LootDrop-Tests", false); } catch (Exception) { }
+            ExitCode = passed ? 0 : 1;
+            Close();
+        }
+    }
+}

@@ -46,6 +46,9 @@ public static class AppPaths
             Path.TrimEndingDirectorySeparator(Path.GetFullPath(Path.Combine(localAppData, "Programs", "LootDrop"))),
             StringComparison.OrdinalIgnoreCase);
 
-    public static bool IsInstalled => !IsPortable && IsInstalledCopy(AppContext.BaseDirectory,
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
+    /// <summary>True for a copy LootDrop Setup (or the old Inno installer) installed: the default folder, or the folder its Installed apps entry names.</summary>
+    public static bool IsInstalled => !IsPortable && InstalledByRegistration.Value;
+    private static readonly Lazy<bool> InstalledByRegistration = new(() =>
+        IsInstalledCopy(AppContext.BaseDirectory, Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)) ||
+        OperatingSystem.IsWindows() && new Installation().ExistingFolder() is { } registered && Installation.SameFolder(registered, AppContext.BaseDirectory));
 }

@@ -145,7 +145,7 @@ internal static class UpdateChecks
     private static string Repo()
     {
         var dir=new DirectoryInfo(AppContext.BaseDirectory);
-        while(dir!=null && !File.Exists(Path.Combine(dir.FullName,"LootDrop-Installer.iss"))) dir=dir.Parent;
+        while(dir!=null && !File.Exists(Path.Combine(dir.FullName,"LootDrop.csproj"))) dir=dir.Parent;
         return dir?.FullName ?? throw new DirectoryNotFoundException();
     }
     private sealed class UpdateHandler(Func<HttpRequestMessage,HttpResponseMessage> reply):HttpMessageHandler

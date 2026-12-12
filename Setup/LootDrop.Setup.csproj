@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
+    <!-- Must match LootDrop.csproj; Build-Tester-Releases.ps1 and the checks refuse a mismatch. -->
+    <Version>0.8.4</Version><Company>Degenerates Inc.</Company><Authors>Degenerates Inc.</Authors>
+    <AssemblyName>LootDrop-Setup</AssemblyName><RootNamespace>LootDrop.Setup</RootNamespace>
+    <Product>LootDrop Setup</Product><Description>Installs LootDrop for the current Windows user</Description>
+    <Nullable>enable</Nullable><ImplicitUsings>disable</ImplicitUsings>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>..\Assets\lootdrop-purple.ico</ApplicationIcon>
+    <NuGetLockFilePath>packages.$(Configuration).lock.json</NuGetLockFilePath>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <NuGetAudit>true</NuGetAudit>
+    <NuGetAuditMode>all</NuGetAuditMode>
+    <WarningsAsErrors>$(WarningsAsErrors);NU1900;NU1901;NU1902;NU1903;NU1904;NU1905</WarningsAsErrors>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Same look and install logic as the app: linked from LootDrop, never copied. -->
+    <Compile Include="..\Services\Installation.cs" Link="Shared\Installation.cs" />
+    <Compile Include="..\Services\SetupOptions.cs" Link="Shared\SetupOptions.cs" />
+    <Compile Include="..\Services\ThemeCatalog.cs" Link="Shared\ThemeCatalog.cs" />
+    <AvaloniaXaml Include="..\Styles\Controls.axaml" Link="Styles\Controls.axaml" />
+    <AvaloniaXaml Include="..\Styles\Interface.axaml" Link="Styles\Interface.axaml" />
+    <AvaloniaResource Include="..\Assets\Fonts\Outfit-*.ttf" Link="Assets\Fonts\%(Filename)%(Extension)" />
+    <AvaloniaResource Include="..\Assets\Fonts\Outfit-OFL.txt" Link="Assets\Fonts\Outfit-OFL.txt" />
+    <AvaloniaResource Include="..\Assets\lootdrop-purple.ico" Link="Assets\lootdrop-purple.ico" />
+    <AvaloniaResource Include="..\Assets\lootdrop-purple.png" Link="Assets\lootdrop-purple.png" />
+    <AvaloniaResource Include="..\Assets\Branding\degenerates-inc-duo.png" Link="Assets\Branding\degenerates-inc-duo.png" />
+    <!-- The portable app ZIP the in-app updater installs is embedded at release time:
+         dotnet publish Setup\LootDrop.Setup.csproj -p:AppZip=path\to\LootDrop-v2-x.y.z-Portable-win-x64.zip -->
+    <EmbeddedResource Include="$(AppZip)" LogicalName="LootDrop-app.zip" Condition="'$(AppZip)' != ''" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.1.5" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.1.5" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.5" />
+  </ItemGroup>
+</Project>
