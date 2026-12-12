@@ -4,7 +4,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
     <!-- Must match LootDrop.csproj; Build-Tester-Releases.ps1 and the checks refuse a mismatch. -->
-    <Version>0.8.4</Version><Company>Degenerates Inc.</Company><Authors>Degenerates Inc.</Authors>
+    <Version>0.8.5</Version><Company>Degenerates Inc.</Company><Authors>Degenerates Inc.</Authors>
     <AssemblyName>LootDrop-Setup</AssemblyName><RootNamespace>LootDrop.Setup</RootNamespace>
     <Product>LootDrop Setup</Product><Description>Installs LootDrop for the current Windows user</Description>
     <Nullable>enable</Nullable><ImplicitUsings>disable</ImplicitUsings>
