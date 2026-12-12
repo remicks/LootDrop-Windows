@@ -53,6 +53,16 @@ Check((await verifier.VerifyAsync(spoof, default)).result == VerificationResult.
 var titleSpoof = new GameOffer { Title = "Fake", Platforms = "Epic Games", ClaimUrl = "https://evil.com/game" };
 Check((await verifier.VerifyAsync(titleSpoof, default)).result == VerificationResult.Unverified, "Epic platform label cannot verify unrelated URL");
 Check(!new GameOffer { ClaimUrl = "file:///C:/test.exe" }.ClaimButtonEnabled, "Model blocks unsafe claim before background checks");
+var steamAsked = 0;
+var steamCached = new StoreVerificationService((_, _) => { steamAsked++; return Task.FromResult(System.Text.Encoding.UTF8.GetBytes("{\"10\":{\"success\":true,\"data\":{\"is_free\":false,\"price_overview\":{\"initial\":999,\"final\":0}}}}")); });
+var steamOffer = new GameOffer { Title = "Fixture", Platforms = "Steam", ClaimUrl = "https://store.steampowered.com/app/10/", IsInLiveFeed = true };
+var steamFirst = await steamCached.VerifyAsync(steamOffer, default);
+var steamAgain = await steamCached.VerifyAsync(new GameOffer { Title = "Fixture", Platforms = "Steam", ClaimUrl = "https://store.steampowered.com/app/10/fixture", IsInLiveFeed = true }, default);
+Check(steamFirst.result == VerificationResult.VerifiedFree && steamAgain == steamFirst && steamAsked == 1, "A Steam app's price is asked once and reused within the hour, not on every refresh");
+var covers = new CoverCache(10);
+covers.Add("https://cdn.example/a", new byte[4]); covers.Add("https://cdn.example/b", new byte[4]); covers.TryGet("https://cdn.example/a", out _); covers.Add("https://cdn.example/c", new byte[4]);
+Check(covers.TryGet("https://cdn.example/a", out _) && !covers.TryGet("https://cdn.example/b", out _) && covers.TryGet("https://cdn.example/c", out _) && covers.Bytes == 8 && covers.Count == 2,
+    "Covers are reused across refreshes within a byte budget, least recently used first out");
 
 Throws(() => SafeImage.Validate(new byte[SafeImage.MaxBytes + 1]), "Encoded image size enforced");
 Throws(() => SafeImage.Validate(new byte[] { 1, 2, 3 }), "Invalid image rejected");

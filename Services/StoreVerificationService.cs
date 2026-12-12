@@ -1,5 +1,6 @@
 using LootDrop.Models;
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -20,6 +21,13 @@ public sealed class StoreVerificationService
     private readonly SemaphoreSlim _epicGate = new(1, 1);
     private HashSet<string>? _epicTitles;
     private DateTime _epicFetchedUtc;
+    /// <summary>Steam answers by app ID for an hour: Steam rate-limits appdetails, and every refresh checks every Steam offer.</summary>
+    public static readonly TimeSpan SteamResultLifetime = TimeSpan.FromHours(1);
+    private readonly ConcurrentDictionary<string, (VerificationResult Result, string Detail, DateTime CheckedUtc)> _steamResults = new(StringComparer.Ordinal);
+    private readonly Func<string, CancellationToken, Task<byte[]>>? _steamFetcher;
+
+    /// <param name="steamFetcher">Lets the checks answer Steam requests without the network; null asks Steam.</param>
+    public StoreVerificationService(Func<string, CancellationToken, Task<byte[]>>? steamFetcher = null) => _steamFetcher = steamFetcher;
 
     public async Task<(VerificationResult result, string detail)> VerifyAsync(GameOffer game, CancellationToken token)
     {
@@ -105,16 +113,34 @@ public sealed class StoreVerificationService
         finally { _epicGate.Release(); }
     }
 
-    private static async Task<(VerificationResult, string)> VerifySteamAsync(GameOffer game, CancellationToken token)
+    private async Task<(VerificationResult, string)> VerifySteamAsync(GameOffer game, CancellationToken token)
     {
         // Only check a Steam app when the exact app ID exists in the claim link. Never guess IDs from names.
         if (!UrlSafety.TryHttps(game.ClaimUrl, out var uri) || uri.IdnHost != "store.steampowered.com")
             return (VerificationResult.Unverified, "Not a direct Steam store URL");
         var match = Regex.Match(uri.AbsolutePath, @"^/app/([0-9]{1,10})(?:/|$)", RegexOptions.CultureInvariant);
         if (!match.Success) return (VerificationResult.Unverified, "Steam app ID not present in claim link · Check checkout");
-        using var doc = JsonDocument.Parse(await SafeHttp.GetBytesAsync(Http, $"https://store.steampowered.com/api/appdetails?appids={match.Groups[1].Value}&cc=us&l=en", 8 * 1024 * 1024, token));
-        game.LastPriceCheckUtc = DateTime.UtcNow;
-        var root = doc.RootElement.GetProperty(match.Groups[1].Value);
+        var appId = match.Groups[1].Value;
+        var now = DateTime.UtcNow;
+        if (_steamResults.TryGetValue(appId, out var known) && now - known.CheckedUtc < SteamResultLifetime && known.CheckedUtc <= now)
+        {
+            game.LastPriceCheckUtc = known.CheckedUtc;
+            return (known.Result, known.Detail);
+        }
+        var url = $"https://store.steampowered.com/api/appdetails?appids={appId}&cc=us&l=en";
+        var bytes = _steamFetcher != null ? await _steamFetcher(url, token) : await SafeHttp.GetBytesAsync(Http, url, 8 * 1024 * 1024, token);
+        var (result, detail) = ReadSteamDetails(bytes, appId);
+        game.LastPriceCheckUtc = now;
+        // Failed requests throw above and are never remembered, so the next refresh asks again.
+        if (_steamResults.Count > 4096) foreach (var stale in _steamResults.Where(e => now - e.Value.CheckedUtc >= SteamResultLifetime).Select(e => e.Key).ToArray()) _steamResults.TryRemove(stale, out _);
+        _steamResults[appId] = (result, detail, now);
+        return (result, detail);
+    }
+
+    private static (VerificationResult, string) ReadSteamDetails(byte[] bytes, string appId)
+    {
+        using var doc = JsonDocument.Parse(bytes);
+        var root = doc.RootElement.GetProperty(appId);
         if (!TryGet(root, "success", out var success) || success.ValueKind != JsonValueKind.True ||
             !TryGet(root, "data", out var data))
             return (VerificationResult.Unverified, "Steam catalog entry unavailable · Check checkout");
