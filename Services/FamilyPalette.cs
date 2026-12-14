@@ -11,6 +11,7 @@ public static class FamilyPalette
     public static string Read(ReadOnlyMemory<byte> bytes)
     {
         if (bytes.Length == 0 || bytes.Length > MaximumBytes) throw new InvalidDataException("Palette must be between 1 and 4096 bytes.");
+        if (bytes.Span.StartsWith("\uFEFF"u8)) bytes = bytes[3..];
         using var document = JsonDocument.Parse(bytes, new JsonDocumentOptions { MaxDepth = 2 });
         if (document.RootElement.ValueKind != JsonValueKind.Object) throw new InvalidDataException("Expected a palette object.");
         var seen = 0;

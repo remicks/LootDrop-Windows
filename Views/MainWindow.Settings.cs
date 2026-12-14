@@ -28,7 +28,7 @@ public partial class MainWindow
         FontLicenseText.Text = string.Join("\n\n", FontCatalog.Choices.Where(c => c.LicenseStem != null).Select(choice => {
             using var stream = AssetLoader.Open(new Uri("avares://LootDrop/Assets/Fonts/" + choice.LicenseStem + "-OFL.txt"));
             using var reader = new StreamReader(stream); return choice.Name + "\n" + reader.ReadToEnd(); }));
-        FontAvailabilityText.Text = $"{FontCatalog.Choices.Count} built-in typefaces. Changes apply instantly and stay on this computer.";
+        FontAvailabilityText.Text = "14 shared fonts, plus the Windows system font and Inter. Changes apply instantly and stay on this computer.";
         ApplyAppFont();
         SelectSettingsCategory("general");
     }
@@ -45,7 +45,7 @@ public partial class MainWindow
         _fontKey = choice.Key;
         FontFamily = choice.Family;
         if (Application.Current != null) Application.Current.Resources["InterfaceFont"] = choice.Family;
-        FontDescriptionText.Text = choice.Description + ". Embedded in LootDrop; nothing is installed in Windows.";
+        FontDescriptionText.Text = choice.Description + (choice.LicenseStem == null ? ". Nothing is installed in Windows." : ". Embedded in LootDrop; nothing is installed in Windows.");
         FontPreviewText.FontFamily = choice.Family;
     }
     private void SettingsCategory_Click(object? sender, RoutedEventArgs e)

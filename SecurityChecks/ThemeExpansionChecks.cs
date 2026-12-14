@@ -17,8 +17,8 @@ internal static class ThemeExpansionChecks
         void Settle(){Dispatcher.UIThread.RunJobs();AvaloniaHeadlessPlatform.ForceRenderTimerTick();}
         void Save(string name){if(!screenshots)return;using var image=window.CaptureRenderedFrame();image!.Save(Path.Combine(AppContext.BaseDirectory,"theme-screenshots",name+".png"),new Avalonia.Media.Imaging.PngBitmapEncoderOptions());}
         var fonts=window.FindControl<ComboBox>("FontChoiceBox")!;
-        var additional=FontCatalog.Choices.Where(c=>new[]{"lato","montserrat","source","plex","atkinson"}.Contains(c.Key)).ToArray();
-        check(additional.Length==5 && FontCatalog.Choices.Select(c=>c.Key).Distinct().Count()==9,"Five new font keys are unique and preserve the existing choices");
+        var additional=FontCatalog.Choices.Where(c=>new[]{"lato","montserrat","source","plex","atkinson","barlow","rajdhani","poppins","hind","pt-sans","oxygen"}.Contains(c.Key)).ToArray();
+        check(additional.Length==11 && FontCatalog.Choices.Select(c=>c.Key).Distinct().Count()==16,"Expanded font keys are unique and preserve the existing choices");
         foreach(var font in FontCatalog.Choices.Where(c=>c.LicenseStem!=null))
             check(window.FindControl<TextBlock>("FontLicenseText")!.Text!.Contains(font.Name+"\n"),font.Name+": complete bundled license is listed in About");
         var compact=typeof(MainWindow).GetMethod("SetDockAppearance",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance)!;
@@ -40,7 +40,7 @@ internal static class ThemeExpansionChecks
             var restored=new MainWindow(library,false);
             check(restored.FontFamily.Name==font.FamilyName,font.Name+": new font survives a fresh window load");restored.AllowExit();restored.Close();
         }
-        compact.Invoke(window,new object[]{false});window.Width=1280;window.Height=900;fonts.SelectedItem=FontCatalog.Choices[0];
+        compact.Invoke(window,new object[]{false});window.Width=1280;window.Height=900;fonts.SelectedItem=FontCatalog.Resolve("outfit");
         window.FindControl<Button>("NavThemes")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Settle();
         var preview=window.GetLogicalDescendants().OfType<Button>().Single(b=>b.Tag as string=="Neon Voltage");preview.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));preview.BringIntoView();Settle();Save("Themes-0.7.14-Preview");
         window.FindControl<Button>("NavSettings")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));window.FindControl<StackPanel>("SettingsSubmenu")!.Children.OfType<Button>().Single(b=>b.Tag as string=="appearance").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));fonts.SelectedItem=FontCatalog.Choices.Single(c=>c.Key=="source");Settle();Save("Fonts-0.7.14-Preview");
