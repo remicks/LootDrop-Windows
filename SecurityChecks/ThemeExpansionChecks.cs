@@ -31,7 +31,8 @@ internal static class ThemeExpansionChecks
                 window.FindControl<ComboBox>("DockNavigationBox")!.SelectedIndex=8;Settle();
                 window.GetLogicalDescendants().OfType<Button>().Single(b=>b.Tag as string==theme).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 window.FindControl<ComboBox>("DockNavigationBox")!.SelectedIndex=7;
-                window.FindControl<ComboBox>("SettingsCategoryBox")!.SelectedIndex=3;Settle();
+                var categories = window.FindControl<ComboBox>("SettingsCategoryBox")!;
+                categories.SelectedItem = categories.Items.OfType<ComboBoxItem>().Single(item => item.Content as string == "Appearance"); Settle();
                 check(fonts.Bounds.Width>0 && fonts.Bounds.Width<=window.ClientSize.Width && window.FindControl<StackPanel>("SettingsPage")!.Bounds.Width<=360,$"{font.Name}/{theme}: font selection fits the 360px sidebar");
                 check(library.Load().AppFontKey==font.Key && library.Load().ThemeName==theme,$"{font.Name}/{theme}: color palette and font selections persist independently");
                 Save("Compact-"+font.Key+"-"+theme.Replace(' ','-'));

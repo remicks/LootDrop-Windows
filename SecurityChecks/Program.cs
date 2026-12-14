@@ -17,6 +17,13 @@ void Throws(Action action, string name)
     try { action(); } catch (Exception ex) when (ex is IOException or InvalidDataException) { Check(true, name); return; }
     throw new Exception("FAILED: " + name);
 }
+if (args.Contains("--shared-ui"))
+{
+    var scratch = Path.Combine(AppContext.BaseDirectory, "shared-ui-fixtures-" + Guid.NewGuid().ToString("N"));
+    ThemeChecks.Run(Check, scratch, screenshots: false);
+    Console.WriteLine($"Completed {checks} headless UI and appearance checks.");
+    return;
+}
 if (args.Contains("--tray-startup"))
 {
     var scratch = Path.Combine(AppContext.BaseDirectory, "tray-fixtures-" + Guid.NewGuid().ToString("N"));

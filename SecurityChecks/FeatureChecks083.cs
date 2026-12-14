@@ -116,7 +116,7 @@ internal static class FeatureChecks083
         TestSigning.Wait(window.CheckForUpdatesAsync()); Settle();
         var footer = window.FindControl<Button>("NavUpdateButton")!;
         check(footer.IsVisible && (footer.Content as string ?? "").Contains("v9.0.0") && window.LastUpdateNotice == "LootDrop v9.0.0 is available" && library.Load().LastUpdateCheckUtc != null, "A found update shows an Update button in the footer, an announcement, and records the check");
-        check(window.FindControl<Button>("InstallUpdateButton")!.IsEnabled && (window.FindControl<TextBlock>("InstallUpdateNote")!.Text ?? "").Contains("updates itself"), "A writable portable copy can install the update itself");
+        check(window.FindControl<Button>("InstallUpdateButton")!.IsEnabled && (window.FindControl<TextBlock>("InstallUpdateNote")!.Text ?? "").Contains("replaces LootDrop.exe"), "A writable portable copy can install the update itself");
         if (screenshots) { using var frame = window.CaptureRenderedFrame(); frame!.Save(Path.Combine(AppContext.BaseDirectory, "theme-screenshots", "Update-0.8.3.png"), new Avalonia.Media.Imaging.PngBitmapEncoderOptions()); }
         TestSigning.Wait(Install(window)); Settle();
         check(File.ReadAllBytes(Path.Combine(folder, "LootDrop.exe")).SequenceEqual(NewExe) && File.Exists(Path.Combine(folder, "LootDrop.exe.previous")), "Install update replaces this portable copy's LootDrop.exe after verifying the download");
@@ -169,7 +169,7 @@ internal static class FeatureChecks083
         typeof(MainWindow).GetField("_updateService", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(window, TestSigning.Service(unsignedClient));
         TestSigning.Wait(window.CheckForUpdatesAsync()); Settle();
         TestSigning.Wait(Install(window)); Settle();
-        check(!window.FindControl<Button>("InstallUpdateButton")!.IsEnabled && (window.FindControl<TextBlock>("InstallUpdateNote")!.Text ?? "").Contains("isn't signed") && started.Count == 0 && unsignedRequests == 0,
+        check(!window.FindControl<Button>("InstallUpdateButton")!.IsEnabled && (window.FindControl<TextBlock>("InstallUpdateNote")!.Text ?? "").Contains("signed checksums are missing") && !window.FindControl<Button>("DownloadUpdateButton")!.IsEnabled && started.Count == 0 && unsignedRequests == 0,
             "An unsigned release can't be installed in the app, says why, and nothing is downloaded or started");
         window.AllowExit(); window.Close(); Settle();
     }

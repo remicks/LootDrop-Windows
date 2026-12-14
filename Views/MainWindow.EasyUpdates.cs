@@ -33,7 +33,7 @@ public partial class MainWindow
     internal string? AppExePath { get; set; } = Environment.ProcessPath;
     internal bool? InstalledCopyOverride { get; set; }
     internal Func<string, Version?>? PortableVersionReader { get; set; }
-    private bool IsInstalledCopy => InstalledCopyOverride ?? AppPaths.IsInstalled;
+    private bool IsInstalledCopy => InstalledCopyOverride ?? (_backgroundWork && AppPaths.IsInstalled);
 
     /// <summary>The last update announcement, for the isolated interface checks.</summary>
     public string? LastUpdateNotice { get; private set; }
@@ -68,7 +68,7 @@ public partial class MainWindow
         IncludePrereleasesCheck.IsCheckedChanged += (_, _) =>
         {
             if (updatingSettingsControls || !_isReady) return;
-            includePrereleases = IncludePrereleasesCheck.IsChecked == true; SaveLibrary();
+            includePrereleases = IncludePrereleasesCheck.IsChecked == true; SaveLibrary(); RefreshReleaseDetails();
         };
         CheckUpdatesAutomaticallyCheck.IsCheckedChanged += (_, _) =>
         {
@@ -84,6 +84,7 @@ public partial class MainWindow
                 DispatcherTimer.RunOnce(() => _ = CheckForUpdatesQuietlyAsync(), TimeSpan.FromSeconds(20));
         };
         RefreshInstallAvailability();
+        RefreshReleaseDetails();
     }
 
     /// <summary>After an update restarts LootDrop: say what happened, then forget it.</summary>
@@ -137,13 +138,14 @@ public partial class MainWindow
         if (newer != null)
         {
             SetUpdateButtonText();
-            ToolTip.SetTip(NavUpdateButton, $"LootDrop {newer.Tag} is available. Click to download, verify and install it; LootDrop restarts with your collection.");
+            ToolTip.SetTip(NavUpdateButton, $"LootDrop {newer.Tag} is available. Open App updates to see your options.");
         }
-        (Application.Current as App)?.SetUpdateMenu(newer?.Tag);
+        RefreshReleaseDetails();
+        (Application.Current as App)?.SetUpdateMenu(InstallablePackage() != null ? newer?.Tag : null);
         if (newer == null || _notifiedUpdateTag == newer.Tag) return;
         _notifiedUpdateTag = newer.Tag;
         LastUpdateNotice = $"LootDrop {newer.Tag} is available";
-        if (IsVisible && WindowState != WindowState.Minimized) { StatusText.Text = LastUpdateNotice + ". Click Update at the bottom of the navigation to install it."; return; }
+        if (IsVisible && WindowState != WindowState.Minimized) { StatusText.Text = LastUpdateNotice + ". Open App updates to see your options."; return; }
         if (!_backgroundWork || !QuietTime.IsGoodMoment()) return;
         try
         {
@@ -189,15 +191,22 @@ public partial class MainWindow
 
     private void RefreshInstallAvailability()
     {
+        var release = _availableUpdate;
+        var newer = release != null && UpdateService.IsNewer(release, UpdateService.CurrentVersion);
         var asset = InstallablePackage();
         InstallUpdateButton.IsEnabled = asset != null && _updateWork == null;
-        InstallUpdateNote.Text = _availableUpdate is { Signed: false } unsigned && UpdateService.IsNewer(unsigned, UpdateService.CurrentVersion)
-            ? "LootDrop " + unsigned.Tag + " isn't signed for in-app updates, so it can't be installed from here. Open the release page to get it."
-            : IsInstalledCopy
-            ? "Install update downloads the installer, checks its signature and SHA-256, closes LootDrop, installs and reopens it. Your collection and settings are kept."
-            : CanUpdatePortableInPlace
-                ? "This portable copy updates itself: Install update downloads the portable ZIP, checks its signature and SHA-256, replaces LootDrop.exe in this folder and restarts. The LootDrop-Data folder is kept, and the old version stays as LootDrop.exe.previous."
-                : "This is a portable or unzipped copy that can't update itself here (" + PortableUpdater.WhyNot(AppFolder, AppExePath) + "). Use Download package and extract the new portable ZIP over this one; a LootDrop-Data folder is kept.";
+        DownloadUpdateButton.IsEnabled = newer && release is { Signed: true } && release.Assets.Count > 0 && _updateWork == null;
+        InstallUpdateNote.Text = !newer
+            ? (release == null ? "Check for app updates to see available packages." : "No newer release is available on this channel.")
+            : release is { Signed: false }
+                ? $"In-app download and install are unavailable for {release.Tag}: the signed checksums are missing. See Release notes."
+                : asset == null
+                    ? !IsInstalledCopy && !CanUpdatePortableInPlace
+                        ? $"This portable or unpacked copy can’t update itself here ({PortableUpdater.WhyNot(AppFolder, AppExePath)}). Use Download package if available."
+                        : "There is no compatible package for one-step installation of this copy. Use Download package if available."
+                    : IsInstalledCopy
+                        ? "Install update verifies the installer, closes LootDrop, installs and reopens it. Your collection and settings stay in place."
+                        : "Install update verifies the portable ZIP, replaces LootDrop.exe and restarts. LootDrop-Data stays in place; the previous executable is kept.";
     }
 
     private UpdateAsset? InstallablePackage()

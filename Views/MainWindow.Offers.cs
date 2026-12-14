@@ -17,7 +17,7 @@ public partial class MainWindow
         AddHandler(InputElement.KeyDownEvent, (_, e) =>
         {
             if (e.Key == Key.Escape && OfferDetailsOverlay.IsVisible) { CloseOfferDetails(); e.Handled = true; }
-            else if (e.Key == Key.F1) { NavigateTo("help"); e.Handled = true; }
+            else if (e.Key == Key.F1) { OpenSearchableHelp(); e.Handled = true; }
         }, RoutingStrategies.Tunnel, handledEventsToo: true);
     }
     private void Details_Click(object? sender, RoutedEventArgs e)

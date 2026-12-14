@@ -14,7 +14,7 @@
                         <NativeMenuItem Header="Settings" Click="TraySettings_Click"/>
                         <NativeMenuItem Header="Pause auto-refresh" Click="TrayPause_Click"/>
                         <NativeMenuItemSeparator/>
-                        <NativeMenuItem Header="Check for updates" Click="TrayCheckUpdates_Click"/>
+                        <NativeMenuItem Header="Check for app updates" Click="TrayCheckUpdates_Click"/>
                         <NativeMenuItem Header="Exit" Click="TrayExit_Click"/>
                     </NativeMenu>
                 </TrayIcon.Menu>

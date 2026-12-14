@@ -860,6 +860,8 @@ public partial class MainWindow : Window
         return true;
     }
 
+    private string? accentDraft;
+
     private void ApplyTheme(string name, string customHex, bool save)
     {
         var isCustom = name.Equals("Custom", StringComparison.OrdinalIgnoreCase);
@@ -871,10 +873,23 @@ public partial class MainWindow : Window
             hex = ThemePresets[name].Hex;
             color = Color.Parse(hex);
         }
+        accentDraft = null;
         themeName = name;
         customAccentHex = customHex;
         if (!isCustom) customThemeBasePreset = name;
-        var palette = ThemeCatalog.Resolve(isCustom ? customThemeBasePreset : name) with { Hex = hex };
+        RenderPalette(isCustom ? customThemeBasePreset : name, hex);
+        var iconKey = ApplyResolvedIcon(isCustom ? ClosestIcon(color) : ThemePresets[name].Icon);
+        ThemeStatusText.Text = $"Active: {name} · Accent {hex.ToUpperInvariant()} · {iconKey} icon";
+        ThemeErrorText.Text = "";
+        SyncAccentControls(hex, color);
+        ApplyAccentPreviewButton.IsEnabled = DiscardAccentPreviewButton.IsEnabled = false;
+        UpdateSelectedButtons();
+        if (save) SaveLibrary();
+    }
+
+    private void RenderPalette(string baseName, string hex)
+    {
+        var palette = ThemeCatalog.Resolve(baseName) with { Hex = hex };
         RequestedThemeVariant = palette.IsLight ? Avalonia.Styling.ThemeVariant.Light : Avalonia.Styling.ThemeVariant.Dark;
         foreach (var brush in ThemeCatalog.Brushes(palette))
             Resources[brush.Key] = new SolidColorBrush(Color.Parse(brush.Value));
@@ -882,14 +897,15 @@ public partial class MainWindow : Window
             Resources[key] = Resources["AccentBrush"];
         UpdateWallpaperOverlay();
 
-        var iconKey = ApplyResolvedIcon(isCustom ? ClosestIcon(color) : ThemePresets[name].Icon);
-        ThemeStatusText.Text = $"Active: {name} · Accent {hex.ToUpperInvariant()} · {iconKey} icon";
-        ThemeErrorText.Text = "";
-        CustomColorSwatch.Background = new SolidColorBrush(color);
-        CustomHexBox.Text = hex.ToUpperInvariant();
+    }
+
+    private void SyncAccentControls(string hex, Color color)
+    {
         updatingColorControls = true;
         try
         {
+            CustomColorSwatch.Background = new SolidColorBrush(color);
+            CustomHexBox.Text = hex.ToUpperInvariant();
             RedBox.Text = color.R.ToString();
             GreenBox.Text = color.G.ToString();
             BlueBox.Text = color.B.ToString();
@@ -898,9 +914,24 @@ public partial class MainWindow : Window
             BlueSlider.Value = color.B;
         }
         finally { updatingColorControls = false; }
-        UpdateSelectedButtons();
-        if (save) SaveLibrary();
     }
+
+    private void PreviewAccent(string hex)
+    {
+        if (!TryHex(hex, out var color)) return;
+        accentDraft = hex.Trim().ToUpperInvariant();
+        RenderPalette(customThemeBasePreset, accentDraft);
+        SyncAccentControls(accentDraft, color);
+        ThemeErrorText.Text = $"Previewing {accentDraft}. Save accent to keep it, or Discard preview.";
+        ApplyAccentPreviewButton.IsEnabled = DiscardAccentPreviewButton.IsEnabled = true;
+    }
+
+    private void ApplyAccentPreview_Click(object? sender, RoutedEventArgs e)
+    {
+        if (accentDraft is { } hex) ApplyTheme("Custom", hex, save: true);
+    }
+
+    private void DiscardAccentPreview_Click(object? sender, RoutedEventArgs e) => ApplyTheme(themeName, customAccentHex, save: false);
 
     public void ApplySavedIcon()
     {
@@ -932,7 +963,7 @@ public partial class MainWindow : Window
     {
         if (!TryHex(CustomHexBox.Text, out _))
         { ThemeErrorText.Text = "Enter a valid six-digit HEX code like #42BFFF."; return; }
-        ApplyTheme("Custom", CustomHexBox.Text!.Trim(), save: true);
+        PreviewAccent(CustomHexBox.Text!);
     }
 
     private void ApplyCustomRgb_Click(object? sender, RoutedEventArgs e)
@@ -940,7 +971,7 @@ public partial class MainWindow : Window
         if (!byte.TryParse(RedBox.Text, out var r) || !byte.TryParse(GreenBox.Text, out var g) ||
             !byte.TryParse(BlueBox.Text, out var b))
         { ThemeErrorText.Text = "RGB values must each be whole numbers from 0 to 255."; return; }
-        ApplyTheme("Custom", $"#{r:X2}{g:X2}{b:X2}", save: true);
+        PreviewAccent($"#{r:X2}{g:X2}{b:X2}");
     }
 
     private void SliderColorChanged(object? sender, Avalonia.AvaloniaPropertyChangedEventArgs args)
@@ -950,7 +981,7 @@ public partial class MainWindow : Window
         var r = (byte)Math.Clamp((int)Math.Round(RedSlider.Value), 0, 255);
         var g = (byte)Math.Clamp((int)Math.Round(GreenSlider.Value), 0, 255);
         var b = (byte)Math.Clamp((int)Math.Round(BlueSlider.Value), 0, 255);
-        ApplyTheme("Custom", $"#{r:X2}{g:X2}{b:X2}", save: false);
+        PreviewAccent($"#{r:X2}{g:X2}{b:X2}");
     }
 
     private void RefreshSavedThemeList()
@@ -962,6 +993,7 @@ public partial class MainWindow : Window
 
     private void SaveCustomTheme_Click(object? sender, RoutedEventArgs e)
     {
+        if (accentDraft != null) { CustomThemeStatusText.Text = "Save or discard the accent preview first."; return; }
         var name = CustomThemeNameBox.Text?.Trim() ?? "";
         if (name.Length is < 1 or > 45)
         { CustomThemeStatusText.Text = "Give your theme a name between 1 and 45 characters."; return; }
@@ -1110,6 +1142,7 @@ public partial class MainWindow : Window
             : new Thickness(12, 0, 12, 0);
 
         ConfigureSidebarButton(SidebarToggleButton, "☰", "Collapse", sidebarCollapsed);
+        Avalonia.Automation.AutomationProperties.SetName(SidebarToggleButton, sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar");
         ToolTip.SetTip(SidebarToggleButton, sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar");
         foreach (var entry in sidebarLabels)
             ConfigureSidebarButton(entry.Key, entry.Value.Icon, entry.Value.Label, sidebarCollapsed);
@@ -1117,6 +1150,7 @@ public partial class MainWindow : Window
 
     private static void ConfigureSidebarButton(Button button, string icon, string label, bool collapsed)
     {
+        Avalonia.Automation.AutomationProperties.SetName(button, label);
         button.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch;
         button.HorizontalContentAlignment = collapsed
             ? Avalonia.Layout.HorizontalAlignment.Center
