@@ -40,8 +40,15 @@ public partial class MainWindow
         }
         UpdateSourceHealth();
     }
+    private readonly Dictionary<string, DateTime> _feedLastSuccess = new(StringComparer.Ordinal);
+    private async void RetryFeed_Click(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string source }) await LoadGiveawaysAsync(source);
+    }
+
     private string CachedAge(string source)
     {
+        if (_feedLastSuccess.TryGetValue(source, out var last)) return $"Last success {last.ToLocalTime():g}; retry required";
         try { var snapshot = _cache.Load(source); return snapshot == null ? "No cached results" : $"Offline cache from {snapshot.FetchedAtUtc.ToLocalTime():g}"; }
         catch { return "No usable cache"; }
     }
@@ -132,6 +139,25 @@ public partial class MainWindow
         catch (Exception ex) { LibraryTransferStatus.Text = "Restore was not applied: " + ex.Message; }
         finally { _libraryOperation = false; }
     }
+    private LibraryRestoreUndo? libraryUndo;
+
+    private void UndoLibraryRestore_Click(object? sender, RoutedEventArgs e)
+    {
+        if (libraryUndo is not { } undo || !StartLibraryOperation()) return;
+        try
+        {
+            ApplyRecoveredLibrary(new LibraryTransferService(_library).Undo(undo));
+            libraryUndo = null;
+            UndoLibraryRestoreButton.IsEnabled = false;
+            LibraryTransferStatus.Text = "Restore undone. The replaced copy is still available in Backups.";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            LibraryTransferStatus.Text = "Undo was not applied. " + ex.Message;
+        }
+        finally { _libraryOperation = false; }
+    }
+
     private async Task ReviewImportAsync(LibraryTransferService transfer, LibraryImportPreview preview)
     {
         var dialog = new Window { Title = "Review library replacement", Width = 600, Height = 500, CanResize = false,
@@ -143,12 +169,20 @@ public partial class MainWindow
         { new ScrollViewer { MaxHeight = 350, Content = new TextBlock { Text = preview.Summary, TextWrapping = Avalonia.Media.TextWrapping.Wrap } },
             new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 12, Children = { cancel, apply } } } };
         if (!await dialog.ShowDialog<bool>(this)) { LibraryTransferStatus.Text = "Cancelled. Your library was not replaced."; return; }
-        var state = transfer.Apply(preview);
+        var result = transfer.ApplyWithUndo(preview);
+        ApplyRecoveredLibrary(result.State);
+        libraryUndo = result.Undo;
+        UndoLibraryRestoreButton.IsEnabled = libraryUndo != null;
+        LibraryTransferStatus.Text = libraryUndo == null ? "Collection and named themes restored. Refresh before opening any claim link." : "Collection and named themes restored. Undo restore is available until the library changes.";
+    }
+
+    private void ApplyRecoveredLibrary(LibraryState state)
+    {
         _saved.Clear();
         foreach (var game in state.Games.Where(g => g.IsWishlisted || g.IsClaimed || g.IsReportedNotFree)) _saved[OfferIdentity.Key(game)] = game;
         customThemes.Clear(); customThemes.AddRange(state.CustomThemes); RefreshSavedThemeList();
         foreach (var game in AllOffers) { game.IsInLiveFeed = false; game.CoverImage?.Dispose(); }
         AllOffers.Clear(); SeedOfflineOffers(); ApplyFilters();
-        LibraryTransferStatus.Text = "Collection and named themes restored. Any previous library was backed up. Refresh before opening any claim link.";
+
     }
 }

@@ -36,6 +36,10 @@ public partial class MainWindow
     private readonly List<string> _backHistory = new();
     private bool _goingBack;
     private NotificationWindow? _notification;
+    private bool notifyWishlistExpiry;
+    private DateTimeOffset? lastWishlistReminder;
+    private Dictionary<string, DateTimeOffset> wishlistReminderHistory = new(StringComparer.Ordinal);
+    private readonly DispatcherTimer wishlistReminderTimer = new() { Interval = TimeSpan.FromMinutes(5) };
 
     /// <summary>The last notification text, for the isolated interface checks.</summary>
     public string? LastNotification { get; private set; }
@@ -45,6 +49,9 @@ public partial class MainWindow
         autoRefreshMinutes = RefreshIntervals.Contains(state.AutoRefreshMinutes) ? state.AutoRefreshMinutes : 20;
         autoRefreshPaused = state.AutoRefreshPaused;
         notifyNewOffers = state.NotifyNewOffers;
+        notifyWishlistExpiry = state.NotifyWishlistExpiry;
+        lastWishlistReminder = state.LastWishlistReminderUtc;
+        wishlistReminderHistory = new(state.WishlistReminderHistory, StringComparer.Ordinal);
         showHotkey = GlobalHotkey.Resolve(state.ShowHotkey).Text;
         setupCompleted = state.SetupCompleted;
     }
@@ -54,6 +61,9 @@ public partial class MainWindow
         state.AutoRefreshMinutes = autoRefreshMinutes;
         state.AutoRefreshPaused = autoRefreshPaused;
         state.NotifyNewOffers = notifyNewOffers;
+        state.NotifyWishlistExpiry = notifyWishlistExpiry;
+        state.LastWishlistReminderUtc = lastWishlistReminder;
+        state.WishlistReminderHistory = wishlistReminderHistory;
         state.ShowHotkey = showHotkey;
         state.SetupCompleted = setupCompleted;
     }
@@ -68,12 +78,16 @@ public partial class MainWindow
         AutoRefreshBox.SelectedIndex = Array.IndexOf(RefreshIntervals, autoRefreshMinutes);
         AutoRefreshPausedCheck.IsChecked = autoRefreshPaused;
         NotifyNewOffersCheck.IsChecked = notifyNewOffers;
+        NotifyWishlistExpiryCheck.IsChecked = notifyWishlistExpiry;
         ShowHotkeyBox.ItemsSource = GlobalHotkey.Choices;
         ShowHotkeyBox.SelectedItem = GlobalHotkey.Resolve(showHotkey);
         updatingSettingsControls = false;
         AutoRefreshBox.SelectionChanged += (_, _) => FeatureOptions_Changed();
         AutoRefreshPausedCheck.IsCheckedChanged += (_, _) => FeatureOptions_Changed();
         NotifyNewOffersCheck.IsCheckedChanged += (_, _) => FeatureOptions_Changed();
+        NotifyWishlistExpiryCheck.IsCheckedChanged += (_, _) => FeatureOptions_Changed();
+        wishlistReminderTimer.Tick += (_, _) => TryShowWishlistReminder(DateTimeOffset.UtcNow);
+        ConfigureWishlistReminderTimer();
         ShowHotkeyBox.SelectionChanged += (_, _) => { if (!updatingSettingsControls && _isReady) { showHotkey = (ShowHotkeyBox.SelectedItem as HotkeyChoice)?.Text ?? showHotkey; ApplyHotkey(); SaveLibrary(); } };
         ApplyAutoRefresh();
 
@@ -92,7 +106,7 @@ public partial class MainWindow
             ApplyHotkey();
             if (_backgroundWork && !launchHidden) Dispatcher.UIThread.Post(() => _ = OfferFirstRunAsync(), DispatcherPriority.Background);
         };
-        Closed += (_, _) => { _hotkey?.Dispose(); _hotkey = null; _notification?.Close(); };
+        Closed += (_, _) => { wishlistReminderTimer.Stop(); _hotkey?.Dispose(); _hotkey = null; _notification?.Close(); };
         RefreshInstallAvailability();
     }
 
@@ -102,6 +116,8 @@ public partial class MainWindow
         autoRefreshMinutes = RefreshIntervals[Math.Clamp(AutoRefreshBox.SelectedIndex, 0, RefreshIntervals.Length - 1)];
         autoRefreshPaused = AutoRefreshPausedCheck.IsChecked == true;
         notifyNewOffers = NotifyNewOffersCheck.IsChecked == true;
+        notifyWishlistExpiry = NotifyWishlistExpiryCheck.IsChecked == true;
+        ConfigureWishlistReminderTimer();
         ApplyAutoRefresh();
         SaveLibrary();
     }
@@ -208,6 +224,38 @@ public partial class MainWindow
             _notification.Show();
         }
         catch (Exception ex) { Debug.WriteLine($"Notification not shown: {ex.Message}"); }
+    }
+
+    private void ConfigureWishlistReminderTimer()
+    {
+        if (_backgroundWork && notifyWishlistExpiry) wishlistReminderTimer.Start();
+        else wishlistReminderTimer.Stop();
+    }
+
+    private void TryShowWishlistReminder(DateTimeOffset now)
+    {
+        if (!_backgroundWork || !notifyWishlistExpiry || _isLoading || _libraryOperation ||
+            _notification != null || !QuietTime.IsGoodMoment()) return;
+        var due = WishlistReminderPolicy.Due(AllOffers, now, wishlistReminderHistory, lastWishlistReminder);
+        if (due.Length == 0) return;
+        var oldHistory = wishlistReminderHistory;
+        var oldLast = lastWishlistReminder;
+        wishlistReminderHistory = oldHistory.Where(e => e.Value > now)
+            .Concat(due.Select(o => new KeyValuePair<string, DateTimeOffset>(o.Id, o.Expires)))
+            .OrderByDescending(e => e.Value).Take(10000).ToDictionary(e => e.Key, e => e.Value, StringComparer.Ordinal);
+        lastWishlistReminder = now;
+        if (!SaveLibrary()) { wishlistReminderHistory = oldHistory; lastWishlistReminder = oldLast; return; }
+        try
+        {
+            var headline = due.Length == 1 ? "A wishlisted offer is ending soon" : $"{due.Length} wishlisted offers are ending soon";
+            var body = string.Join("\n", due.Take(3).Select(o => $"{o.Title} · {o.Expires.ToLocalTime():g}"));
+            if (due.Length > 3) body += $"\nAnd {due.Length - 3} more.";
+            _notification = new NotificationWindow(headline, body, "Open Wishlist", Resources, FontFamily, Icon,
+                () => { RestoreFromTray(); NavigateTo("wishlist"); });
+            _notification.Closed += (_, _) => _notification = null;
+            _notification.Show();
+        }
+        catch (Exception ex) { _notification = null; Debug.WriteLine($"Wishlist reminder not shown: {ex.Message}"); }
     }
 
     // ---------- Global shortcut and tray toggling ----------

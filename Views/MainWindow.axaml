@@ -448,7 +448,14 @@
                         <Button x:Name="FeedsButton" Content="ⓘ Feeds" Click="FeedDetails_Click" HorizontalAlignment="Left" Padding="8,4" Margin="0"
                                 AutomationProperties.Name="Provider status; click to show or hide details"/>
                         <Border x:Name="SourceDetailsPanel" IsVisible="False" Background="{DynamicResource PanelBrush}" CornerRadius="8" Padding="12">
+                            <StackPanel Spacing="8">
                             <TextBlock x:Name="SourceHealthText" Classes="muted" TextWrapping="Wrap"/>
+                            <WrapPanel x:Name="FeedRetryButtons">
+                                <Button Content="Retry GamerPower" Tag="GamerPower" Click="RetryFeed_Click"/>
+                                <Button Content="Retry Epic Games" Tag="Epic Games" Click="RetryFeed_Click"/>
+                                <Button Content="Retry CheapShark" Tag="CheapShark" Click="RetryFeed_Click"/>
+                            </WrapPanel>
+                            </StackPanel>
                         </Border>
                     </StackPanel>
                     <!-- GAME CARDS -->
@@ -599,6 +606,10 @@
                             <CheckBox MinHeight="44" Theme="{StaticResource PreferenceSwitch}" x:Name="NotifyNewOffersCheck"
                                       Content="Notify me when new free games arrive while LootDrop is in the tray"
                                       IsChecked="True" Foreground="{DynamicResource PrimaryTextBrush}"/>
+                            <CheckBox MinHeight="44" Theme="{StaticResource PreferenceSwitch}" x:Name="NotifyWishlistExpiryCheck"
+                                      Content="Remind me when wishlisted offers expire soon" Foreground="{DynamicResource PrimaryTextBrush}"/>
+                            <TextBlock Classes="muted" TextWrapping="Wrap"
+                                       Text="Off by default. Local reminders use the listed end time of current offers within 24 hours while LootDrop is running. No account needed."/>
                             <TextBlock Text="Pausing is also in the tray menu and the status card. Notifications are a small popup in the corner of your main display; they are skipped while a full-screen game, presentation or Focus quiet time is running."
                                        TextWrapping="Wrap" Classes="muted"/>
                             <TextBlock Text="First-run setup" FontSize="16" FontWeight="Bold" Margin="0,8,0,0" Foreground="{DynamicResource TextAccentBrush}"/>
@@ -708,8 +719,9 @@
                                 <Button Content="Export library…" Click="ExportLibrary_Click"/>
                                 <Button Content="Import / review…" Click="ImportLibrary_Click"/>
                                 <Button Content="Restore backup…" Click="RestoreBackup_Click"/>
+                                <Button x:Name="UndoLibraryRestoreButton" Content="Undo last restore" IsEnabled="False" Click="UndoLibraryRestore_Click"/>
                             </WrapPanel>
-                            <TextBlock x:Name="LibraryTransferStatus" Classes="muted" TextWrapping="Wrap"/>
+                            <TextBlock x:Name="LibraryTransferStatus" AutomationProperties.LiveSetting="Polite" Classes="muted" TextWrapping="Wrap"/>
                         </StackPanel>
                     </Border>
                     <Border Classes="settings-card" x:Name="UpdatesPanel" Background="{DynamicResource PanelBrush}" >

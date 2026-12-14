@@ -55,6 +55,9 @@ public sealed class LocalLibraryService
                 state.DesktopDockMonitor == null || state.DesktopDockMonitor.Length > 32 ||
                 state.DesktopDockMonitor.Any(char.IsControl))
                 throw new InvalidDataException("Unsupported desktop docking preferences.");
+            if (state.WishlistReminderHistory == null || state.WishlistReminderHistory.Count > 10000 ||
+                state.WishlistReminderHistory.Any(pair => pair.Key.Length != 64 || !pair.Key.All(char.IsAsciiHexDigit)))
+                throw new InvalidDataException("Invalid wishlist reminder history.");
             if (!FontCatalog.IsValid(state.AppFontKey)) throw new InvalidDataException("Unsupported embedded font choice.");
             if (!AppIconCatalog.IsValid(state.AppIconKey)) throw new InvalidDataException("Unsupported app icon choice.");
             if (state.SelectedPlatforms == null || state.SelectedStores == null ||
@@ -128,13 +131,14 @@ public sealed class LocalLibraryService
         _checkedDaily = info.Exists ? (path, info.LastWriteTimeUtc, info.Length) : default;
     }
 
-    internal void ReplaceReviewed(LibraryState state)
+    internal byte[] ReplaceReviewed(LibraryState state)
     {
         Validate(state); CheckPaths();
         var bytes = JsonSerializer.SerializeToUtf8Bytes(state, new JsonSerializerOptions { WriteIndented = true });
         if (bytes.Length > MaxLibraryBytes) throw new IOException("Library exceeds 8 MiB.");
         SafeLocalFiles.WriteAtomic(_path, bytes);
         _loadFailed = false;
+        return bytes;
     }
 }
 
@@ -181,6 +185,9 @@ public sealed class LibraryState
     public int AutoRefreshMinutes { get; set; } = 20;
     public bool AutoRefreshPaused { get; set; }
     public bool NotifyNewOffers { get; set; } = true;
+    public bool NotifyWishlistExpiry { get; set; }
+    public DateTimeOffset? LastWishlistReminderUtc { get; set; }
+    public Dictionary<string, DateTimeOffset> WishlistReminderHistory { get; set; } = new(StringComparer.Ordinal);
     public string ShowHotkey { get; set; } = "Ctrl+Alt+D";
     // Null in libraries saved before 0.8.0 (setup is then treated as done). False means "Later".
     public bool? SetupCompleted { get; set; }

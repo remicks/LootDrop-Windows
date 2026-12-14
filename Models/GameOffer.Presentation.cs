@@ -34,7 +34,7 @@ public sealed partial class GameOffer
     public string OriginTooltip => (PlatformStore.Length > 240 ? PlatformStore[..240] + "…" : PlatformStore) + "\n" + ClaimRouteNotice;
     public string WishlistGlyph => IsWishlisted ? "♥" : "♡";
     public string ClaimedGlyph => IsClaimed ? "✓" : "□";
-    public string CompactState => IsCached ? "Cached" : !IsInLiveFeed ? "Saved" : IsExpired ? "Expired" : IsVerificationRejected || IsReportedNotFree ? "Unavailable" : "Live";
+    public string CompactState => IsCached ? "Stale data" : !IsInLiveFeed ? "Saved" : IsExpired ? "Expired" : IsVerificationRejected || IsReportedNotFree ? "Unavailable" : "Live";
     public bool HasAddressWarning => !UrlSafety.TryHttps(ClaimUrl, out _) || ClaimLinkBroken;
     public bool HasPriceWarning => IsVerificationRejected || IsReportedNotFree || IsExpired;
     public bool HasVerifiedPrice => IsInLiveFeed && !IsCached && !HasPriceWarning && Verification == VerificationResult.VerifiedFree && LastPriceCheckUtc.HasValue;
