@@ -141,7 +141,7 @@ public partial class MainWindow
             ToolTip.SetTip(NavUpdateButton, $"LootDrop {newer.Tag} is available. Open App updates to see your options.");
         }
         RefreshReleaseDetails();
-        (Application.Current as App)?.SetUpdateMenu(InstallablePackage() != null ? newer?.Tag : null);
+        (Application.Current as App)?.SetUpdateMenu(InstallUpdateButton.IsEnabled ? newer?.Tag : null);
         if (newer == null || _notifiedUpdateTag == newer.Tag) return;
         _notifiedUpdateTag = newer.Tag;
         LastUpdateNotice = $"LootDrop {newer.Tag} is available";
@@ -150,7 +150,7 @@ public partial class MainWindow
         try
         {
             _notification?.Close();
-            _notification = new NotificationWindow(LastUpdateNotice, "Install it in one click: LootDrop downloads it, checks it and restarts with your collection.",
+            _notification = new NotificationWindow(LastUpdateNotice, "Open Updates to review this release and see what this copy can install or download.",
                 "Click to open Updates", Resources, FontFamily, Icon, () => { RestoreFromTray(); OpenUpdates(); });
             _notification.Closed += (_, _) => _notification = null;
             _notification.Show();
@@ -187,13 +187,12 @@ public partial class MainWindow
 
     // ---------- Install ----------
 
-    private bool CanUpdatePortableInPlace => !IsInstalledCopy && PortableUpdater.WhyNot(AppFolder, AppExePath) == null;
-
     private void RefreshInstallAvailability()
     {
         var release = _availableUpdate;
         var newer = release != null && UpdateService.IsNewer(release, UpdateService.CurrentVersion);
-        var asset = InstallablePackage();
+        var installed = IsInstalledCopy;
+        var asset = InstallablePackage(installed, out var portableReason);
         InstallUpdateButton.IsEnabled = asset != null && _updateWork == null;
         DownloadUpdateButton.IsEnabled = newer && release is { Signed: true } && release.Assets.Count > 0 && _updateWork == null;
         InstallUpdateNote.Text = !newer
@@ -201,21 +200,25 @@ public partial class MainWindow
             : release is { Signed: false }
                 ? $"In-app download and install are unavailable for {release.Tag}: the signed checksums are missing. See Release notes."
                 : asset == null
-                    ? !IsInstalledCopy && !CanUpdatePortableInPlace
-                        ? $"This portable or unpacked copy can’t update itself here ({PortableUpdater.WhyNot(AppFolder, AppExePath)}). Use Download package if available."
+                    ? portableReason != null
+                        ? $"This portable or unpacked copy can’t update itself here ({portableReason}). Use Download package if available."
                         : "There is no compatible package for one-step installation of this copy. Use Download package if available."
-                    : IsInstalledCopy
+                    : installed
                         ? "Install update verifies the installer, closes LootDrop, installs and reopens it. Your collection and settings stay in place."
                         : "Install update verifies the portable ZIP, replaces LootDrop.exe and restarts. LootDrop-Data stays in place; the previous executable is kept.";
     }
 
-    private UpdateAsset? InstallablePackage()
-    {
-        if (_availableUpdate == null || !_availableUpdate.Signed || !UpdateService.IsNewer(_availableUpdate, UpdateService.CurrentVersion)) return null;
-        var suffix = IsInstalledCopy ? "-Setup.exe" : CanUpdatePortableInPlace ? "-Portable-win-x64.zip" : null;
-        return suffix == null ? null : _availableUpdate.Assets.FirstOrDefault(a => a.Name.EndsWith(suffix, StringComparison.Ordinal));
-    }
+    internal Func<string, string?, string?> PortableUpdateProbe { get; set; } = PortableUpdater.WhyNot;
 
+    private UpdateAsset? InstallablePackage(bool installed, out string? portableReason)
+    {
+        portableReason = null;
+        if (_availableUpdate == null || !_availableUpdate.Signed || !UpdateService.IsNewer(_availableUpdate, UpdateService.CurrentVersion)) return null;
+        var suffix = installed ? "-Setup.exe" : "-Portable-win-x64.zip";
+        var package = _availableUpdate.Assets.FirstOrDefault(a => a.Name.EndsWith(suffix, StringComparison.Ordinal));
+        if (!installed && package != null) portableReason = PortableUpdateProbe(AppFolder, AppExePath);
+        return portableReason == null ? package : null;
+    }
     /// <summary>Fixed LootDrop Setup switches: install over this copy without questions once LootDrop has closed, then reopen it.</summary>
     public static IReadOnlyList<string> InstallerArguments => SetupOptions.UpdateArguments;
 
@@ -228,7 +231,7 @@ public partial class MainWindow
 
     internal async Task InstallUpdateAsync()
     {
-        var release = _availableUpdate; var asset = InstallablePackage();
+        var release = _availableUpdate; var asset = InstallablePackage(IsInstalledCopy, out _);
         if (_updateWork != null || release == null || asset == null) return;
         if (!await (ConfirmInstallOverride ?? ConfirmInstallAsync)(release, asset)) return;
         var portable = asset.Name.EndsWith("-Portable-win-x64.zip", StringComparison.Ordinal);

@@ -52,7 +52,7 @@ public sealed class SetupWizardWindow : Window
         ThemeBox.ItemsSource = ThemeCatalog.Presets.Keys.ToArray();
         ThemeBox.SelectedItem = ThemeCatalog.Presets.ContainsKey(current.Theme) ? current.Theme : "Purple";
         FontBox.ItemsSource = FontCatalog.Choices.Select(c => c.Name).ToArray();
-        FontBox.SelectedIndex = Math.Max(0, FontCatalog.Choices.ToList().FindIndex(c => c.Key == current.FontKey));
+        FontBox.SelectedIndex = FontCatalog.Choices.ToList().IndexOf(FontCatalog.Resolve(current.FontKey));
         PlatformChecks = PlatformNames.Select(p => new CheckBox { Content = p, Tag = p, IsChecked = current.Platforms.Contains(p) }).ToArray();
         StoreChecks = StoreNames.Select(s => new CheckBox { Content = s, Tag = s, IsChecked = current.Stores.Contains(s) }).ToArray();
         MinimizeCheck.IsChecked = current.MinimizeToTray; CloseCheck.IsChecked = current.CloseToTray;

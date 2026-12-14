@@ -112,11 +112,11 @@ public partial class MainWindow : Window
         SidebarPositionBox.SelectionChanged += (_, _) => LayoutPreferencesChanged();
         WindowOpacitySlider.PropertyChanged += (_, a) =>
         {
-            if (a.Property == Avalonia.Controls.Primitives.RangeBase.ValueProperty) AppearancePreferencesChanged();
+            if (a.Property == Avalonia.Controls.Primitives.RangeBase.ValueProperty) AppearancePreferencesChanged(deferSave: true);
         };
         WallpaperDimSlider.PropertyChanged += (_, a) =>
         {
-            if (a.Property == Avalonia.Controls.Primitives.RangeBase.ValueProperty) AppearancePreferencesChanged();
+            if (a.Property == Avalonia.Controls.Primitives.RangeBase.ValueProperty) AppearancePreferencesChanged(deferSave: true);
         };
         LowGraphicsCheck.PropertyChanged += (_, a) =>
         {
@@ -272,13 +272,15 @@ public partial class MainWindow : Window
             };
             ApplyAutoRefresh();
         }
-        Closed += (_, _) => { _autoRefresh.Stop(); _checksCancellation?.Cancel(); };
+        Closed += (_, _) => { appearanceSaveTimer?.Stop(); ReplaceWallpaper(null); _autoRefresh.Stop(); _checksCancellation?.Cancel(); };
     }
 
-    private void SaveLibrary()
+    private DispatcherTimer? appearanceSaveTimer;
+    private bool SaveLibrary()
     {
         try
         {
+            appearanceSaveTimer?.Stop();
             var state = new LibraryState
             {
                 Games = _saved.Values.OrderBy(g => g.Id).ToList(),
@@ -308,10 +310,12 @@ public partial class MainWindow : Window
             };
             StoreWindowOptions(state); StoreFeatureOptions(state); StoreGameInfoOptions(state); StorePlayOptions(state); StoreUpdateOptions(state);
             _library.Save(state);
+            return true;
         }
         catch (Exception ex)
         {
             StatusText.Text = $"Could not save library: {ex.Message}";
+            return false;
         }
     }
 
@@ -874,6 +878,7 @@ public partial class MainWindow : Window
             color = Color.Parse(hex);
         }
         accentDraft = null;
+        PaletteTransferStatus.Text = "";
         themeName = name;
         customAccentHex = customHex;
         if (!isCustom) customThemeBasePreset = name;
@@ -920,6 +925,7 @@ public partial class MainWindow : Window
     {
         if (!TryHex(hex, out var color)) return;
         accentDraft = hex.Trim().ToUpperInvariant();
+        PaletteTransferStatus.Text = "";
         RenderPalette(customThemeBasePreset, accentDraft);
         SyncAccentControls(accentDraft, color);
         ThemeErrorText.Text = $"Previewing {accentDraft}. Save accent to keep it, or Discard preview.";
@@ -928,7 +934,18 @@ public partial class MainWindow : Window
 
     private void ApplyAccentPreview_Click(object? sender, RoutedEventArgs e)
     {
-        if (accentDraft is { } hex) ApplyTheme("Custom", hex, save: true);
+        if (accentDraft is not { } hex) return;
+        var previousTheme = themeName;
+        var previousHex = customAccentHex;
+        ApplyTheme("Custom", hex, save: false);
+        if (SaveLibrary())
+        {
+            PaletteTransferStatus.Text = "Accent saved.";
+            return;
+        }
+        ApplyTheme(previousTheme, previousHex, save: false);
+        PreviewAccent(hex);
+        PaletteTransferStatus.Text = "Accent could not be saved. Your preview is still available to retry or discard.";
     }
 
     private void DiscardAccentPreview_Click(object? sender, RoutedEventArgs e) => ApplyTheme(themeName, customAccentHex, save: false);
@@ -1029,11 +1046,18 @@ public partial class MainWindow : Window
         SaveLibrary();
     }
 
+    private void ReplaceWallpaper(Avalonia.Media.Imaging.Bitmap? replacement)
+    {
+        var previous = ThemeBackgroundImage.Source;
+        ThemeBackgroundImage.Source = replacement;
+        if (!ReferenceEquals(previous, replacement)) (previous as IDisposable)?.Dispose();
+    }
+
     private void ApplyBackgroundImage()
     {
         if (string.IsNullOrWhiteSpace(backgroundImagePath))
         {
-            ThemeBackgroundImage.Source = null;
+            ReplaceWallpaper(null);
             ThemeBackgroundImage.IsVisible = false;
             ThemeBackgroundOverlay.IsVisible = false;
             BackgroundStatusText.Text = "No background image selected.";
@@ -1046,8 +1070,7 @@ public partial class MainWindow : Window
             if (imageFile.Length > SafeImage.MaxBytes) throw new IOException("Image exceeds 4 MiB.");
             using var imageBytes = new MemoryStream();
             imageFile.CopyTo(imageBytes);
-            (ThemeBackgroundImage.Source as IDisposable)?.Dispose();
-            ThemeBackgroundImage.Source = SafeImage.Decode(imageBytes.ToArray(), 1920);
+            ReplaceWallpaper(SafeImage.Decode(imageBytes.ToArray(), 1920));
             ThemeBackgroundImage.IsVisible = !lowGraphicsMode;
             ThemeBackgroundOverlay.IsVisible = !lowGraphicsMode;
             BackgroundStatusText.Text = lowGraphicsMode ? "Wallpaper disabled by low graphics mode." : $"Using: {Path.GetFileName(backgroundImagePath)}";
@@ -1055,7 +1078,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            ThemeBackgroundImage.Source = null;
+            ReplaceWallpaper(null);
             ThemeBackgroundImage.IsVisible = false;
             ThemeBackgroundOverlay.IsVisible = false;
             BackgroundStatusText.Text = $"Could not load image: {ex.Message}";
@@ -1191,7 +1214,7 @@ public partial class MainWindow : Window
         button.Content = line;
     }
 
-    private void AppearancePreferencesChanged()
+    private void AppearancePreferencesChanged(bool deferSave = false)
     {
         if (!_isReady || updatingSettingsControls) return;
         windowOpacityPercent = Math.Clamp((int)Math.Round(WindowOpacitySlider.Value), 65, 100);
@@ -1207,7 +1230,16 @@ public partial class MainWindow : Window
         {
             foreach (var offer in AllOffers) offer.CoverImage = null;
         }
-        SaveLibrary();
+        if (!deferSave) { SaveLibrary(); return; }
+        // One dispatcher writer: immediate saves (including exit and updater handoff) cancel
+        // this pending write and capture the latest appearance values in the same snapshot.
+        if (appearanceSaveTimer == null)
+        {
+            appearanceSaveTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(350) };
+            appearanceSaveTimer.Tick += (_, _) => SaveLibrary();
+        }
+        appearanceSaveTimer.Stop();
+        appearanceSaveTimer.Start();
     }
 
     private void ApplyAppearancePreferences()

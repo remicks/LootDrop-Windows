@@ -60,6 +60,8 @@ public partial class MainWindow
     private bool StartLibraryOperation()
     {
         if (_isLoading || _libraryOperation) { LibraryTransferStatus.Text = "Wait for the current refresh or library operation to finish."; return false; }
+        // Finish a pending slider write before taking the reviewed import/export snapshot.
+        if (appearanceSaveTimer?.IsEnabled == true) SaveLibrary();
         _libraryOperation = true;
         CloseOfferDetails();
         _checksCancellation?.Cancel();

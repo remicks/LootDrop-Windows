@@ -1058,7 +1058,7 @@
                                        Classes="muted" TextWrapping="Wrap"/>
                             <WrapPanel>
                                 <Button Content="Choose background image…" Click="ChooseBackground_Click"/>
-                                <Button Content="Remove background" Click="RemoveBackground_Click"/>
+                                <Button x:Name="ClearBackgroundButton" Content="Remove background" Click="RemoveBackground_Click"/>
                             </WrapPanel>
                             <TextBlock x:Name="BackgroundStatusText" Classes="muted" TextWrapping="Wrap"/>
                         </StackPanel>

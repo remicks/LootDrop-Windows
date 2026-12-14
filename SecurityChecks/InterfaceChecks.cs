@@ -22,10 +22,10 @@ internal static class InterfaceChecks
         void Settle(){Dispatcher.UIThread.RunJobs();AvaloniaHeadlessPlatform.ForceRenderTimerTick();}
         void Save(string name){if(!screenshots)return;using var frame=window.CaptureRenderedFrame();frame!.Save(Path.Combine(output,name+".png"),new Avalonia.Media.Imaging.PngBitmapEncoderOptions());}
         var chooser=window.FindControl<ComboBox>("FontChoiceBox")!;
-        check(FontCatalog.Choices.Count==9 && FontCatalog.Resolve("unknown").Key=="outfit","Nine bundled font choices and a safe default are available");
+        check(FontCatalog.Choices.Select(c => c.Name).SequenceEqual(new[] { "Barlow", "Rajdhani", "Atkinson Hyperlegible", "Lato", "Poppins", "Hind", "PT Sans", "Oxygen", "Outfit", "Sora", "IBM Plex Sans", "Source Sans 3", "Montserrat", "Space Grotesk", "Windows system font", "Inter" }) && FontCatalog.Resolve("unknown").Key == "outfit", "Shared fonts are ordered before Windows system and existing Inter; Outfit remains the default");
         foreach(var choice in FontCatalog.Choices)
         {
-            foreach(var weight in new[]{FontWeight.Normal,FontWeight.SemiBold})
+            if (choice.LicenseStem != null) foreach(var weight in new[]{FontWeight.Normal,FontWeight.SemiBold})
             {
                 var face=new Typeface(choice.Family,FontStyle.Normal,weight).GlyphTypeface;
                 Console.WriteLine($"FONT {choice.Key}: requested {weight}, actual {face.FamilyName} / {face.Weight}");
@@ -40,7 +40,7 @@ internal static class InterfaceChecks
             check(buttons.Length==2 && Math.Abs(buttons[0].TranslatePoint(default,window)!.Value.Y-buttons[1].TranslatePoint(default,window)!.Value.Y)<1,$"{choice.Name}: short and wrapped titles leave card actions aligned");
             Save("Font-"+choice.Key+"-Cards");
         }
-        chooser.SelectedItem=FontCatalog.Choices[0];
+        chooser.SelectedItem=FontCatalog.Resolve("outfit");
         window.FindControl<Button>("NavSettings")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Settle();
         var submenu=window.FindControl<StackPanel>("SettingsSubmenu")!;
         check(submenu.IsVisible && submenu.Children.OfType<Button>().Count()==7,"Settings branches into seven named categories");

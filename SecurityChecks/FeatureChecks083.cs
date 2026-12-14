@@ -112,13 +112,18 @@ internal static class FeatureChecks083
         // Portable copy
         var started = new List<System.Diagnostics.ProcessStartInfo>();
         var window = Open("update-portable", false, out var library, out var folder, started);
+        var probes = 0;
+        Func<string, string?, string?> probe = (dir, exe) => { probes++; return PortableUpdater.WhyNot(dir, exe); };
+        typeof(MainWindow).GetProperty("PortableUpdateProbe", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(window, probe);
         check(requests.Count == 0 && !window.FindControl<Button>("NavUpdateButton")!.IsVisible, "No update request without a check, and no Update button before one is found");
         TestSigning.Wait(window.CheckForUpdatesAsync()); Settle();
+        check(probes == 1, "A signed pending update probes the portable destination once for display");
         var footer = window.FindControl<Button>("NavUpdateButton")!;
         check(footer.IsVisible && (footer.Content as string ?? "").Contains("v9.0.0") && window.LastUpdateNotice == "LootDrop v9.0.0 is available" && library.Load().LastUpdateCheckUtc != null, "A found update shows an Update button in the footer, an announcement, and records the check");
         check(window.FindControl<Button>("InstallUpdateButton")!.IsEnabled && (window.FindControl<TextBlock>("InstallUpdateNote")!.Text ?? "").Contains("replaces LootDrop.exe"), "A writable portable copy can install the update itself");
         if (screenshots) { using var frame = window.CaptureRenderedFrame(); frame!.Save(Path.Combine(AppContext.BaseDirectory, "theme-screenshots", "Update-0.8.3.png"), new Avalonia.Media.Imaging.PngBitmapEncoderOptions()); }
         TestSigning.Wait(Install(window)); Settle();
+        check(probes >= 2, "Install revalidates portable eligibility rather than trusting prior display");
         check(File.ReadAllBytes(Path.Combine(folder, "LootDrop.exe")).SequenceEqual(NewExe) && File.Exists(Path.Combine(folder, "LootDrop.exe.previous")), "Install update replaces this portable copy's LootDrop.exe after verifying the download");
         check(started.Count == 1 && started[0].FileName == Path.Combine(folder, "LootDrop.exe") && started[0].ArgumentList.SequenceEqual(new[] { "--after-update", Environment.ProcessId.ToString() }) && !started[0].UseShellExecute, "Then it restarts the new LootDrop.exe, telling it to wait for this copy");
         var saved = library.Load();
