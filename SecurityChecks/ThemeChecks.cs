@@ -103,6 +103,7 @@ internal static class ThemeChecks
         restored.AllowExit(); restored.Close();
         FeatureChecks080.RunTrayWindow(check, Path.Combine(temporaryRoot, "tray-window"));
         SharedUiChecks.Run(check, temporaryRoot);
+        SuggestionChecks.Run(check, temporaryRoot);
         ThemeExpansionChecks.Run(check, temporaryRoot, screenshots);
         InterfaceChecks.RunWindow(check, temporaryRoot, screenshots);
         DesktopDockChecks.RunWindow(check, temporaryRoot, screenshots);

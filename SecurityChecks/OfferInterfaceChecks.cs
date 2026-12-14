@@ -32,7 +32,7 @@ internal static class OfferInterfaceChecks
         check(game.CompactState == "Saved" && !game.HasVerifiedPrice && notified.Contains(nameof(GameOffer.ClaimButtonEnabled)), "Live-feed invalidation updates claim bindings immediately");
         var cached = new GameOffer { IsCached = true, IsInLiveFeed = true, Verification = VerificationResult.VerifiedFree,
             LastPriceCheckUtc = stamp, ClaimUrl = "https://independent-store.com/offer" };
-        check(cached.CompactState == "Cached" && cached.PriceStatusGlyph == "◷" && !cached.HasVerifiedPrice && !cached.ClaimButtonEnabled, "Cached evidence never gets a live verified icon or enabled claim");
+        check(cached.CompactState == "Stale data" && cached.PriceStatusGlyph == "◷" && !cached.HasVerifiedPrice && !cached.ClaimButtonEnabled, "Cached evidence never gets a live verified icon or enabled claim");
         var blocked = new GameOffer { ClaimUrl = "file:///C:/malicious.exe" };
         check(blocked.LinkStatusGlyph == "⊘" && blocked.DisplayClaimUrl.Contains("blocked") && !blocked.ClaimButtonEnabled, "Unsupported destinations are blocked even in the details presentation");
         var expired = new GameOffer { ClaimUrl = "https://independent-store.com/offer", ExpiresAtUtc = DateTime.UtcNow.AddSeconds(-1) };

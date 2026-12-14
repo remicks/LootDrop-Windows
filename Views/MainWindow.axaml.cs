@@ -382,28 +382,38 @@ public partial class MainWindow : Window
         }
     }
 
-    private async Task LoadGiveawaysAsync()
+    private async Task LoadGiveawaysAsync(string? onlyProvider = null)
     {
         if (_isLoading || _libraryOperation) return;
+        var providers = _providers.Where(p => onlyProvider == null || p.Name == onlyProvider).ToArray();
+        if (providers.Length == 0) return;
         CloseOfferDetails();
         _isLoading = true;
-        _checksCancellation?.Cancel();
-        _checksCancellation?.Dispose();
-        _checksCancellation = new CancellationTokenSource();
+        if (onlyProvider == null || _checksCancellation is { IsCancellationRequested: true })
+        {
+            _checksCancellation?.Cancel();
+            _checksCancellation?.Dispose();
+            _checksCancellation = null;
+        }
+        _checksCancellation ??= new CancellationTokenSource();
         var token = _checksCancellation.Token;
         RefreshButton.IsEnabled = false;
+        FeedRetryButtons.IsEnabled = false;
         SetTrayRefreshing(true);
         StatusText.Text = "Connecting to giveaway feeds…";
 
         try
         {
             // Preserve saved titles while replacing the previous live feed.
-            foreach (var previous in AllOffers) { previous.IsInLiveFeed = false; previous.CoverImage?.Dispose(); }
-            AllOffers.Clear();
-            SeedOfflineOffers();
-            ApplyFilters();
+            if (onlyProvider == null)
+            {
+                foreach (var previous in AllOffers) { previous.IsInLiveFeed = false; previous.CoverImage?.Dispose(); }
+                AllOffers.Clear();
+                SeedOfflineOffers();
+                ApplyFilters();
+            }
 
-            var tasks = _providers.Select(p => FetchSafely(p.Fetch, p.Name, token)).ToList();
+            var tasks = providers.Select(p => FetchSafely(p.Fetch, p.Name, token)).ToList();
             var errors = new List<string>();
             var failedSources = new List<string>();
             var feedResults = new List<FeedResult>();
@@ -422,7 +432,9 @@ public partial class MainWindow : Window
                 if (error.Length == 0)
                 {
                     var validOffers = offers.Where(g => g.SourceName == source).Take(500).ToArray();
-                    foreach (var offer in validOffers) offer.LastFetchedUtc = DateTime.UtcNow;
+                    var fetched = DateTime.UtcNow;
+                    _feedLastSuccess[source] = fetched;
+                    foreach (var offer in validOffers) offer.LastFetchedUtc = fetched;
                     var cacheStatus = "";
                     try { _cache.Save(source, validOffers); }
                     catch { cacheStatus = " · Cache could not be saved"; }
@@ -430,14 +442,27 @@ public partial class MainWindow : Window
                     feedResults.Add(new FeedResult { Name = source, Ok = true, Offers = validOffers.Length });
                     offers = validOffers;
                     // A successful empty feed retires its old cached listings immediately.
-                    foreach (var oldCached in AllOffers.Where(g => g.SourceName == source && g.IsCached).ToArray())
+                    foreach (var oldCached in AllOffers.Where(g => g.SourceName == source && (g.IsCached || onlyProvider != null && g.IsInLiveFeed)).ToArray())
                     {
+                        oldCached.CoverImage?.Dispose();
+                        oldCached.IsInLiveFeed = false;
                         AllOffers.Remove(oldCached);
                         if (_saved.TryGetValue(OfferIdentity.Key(oldCached), out var remembered)) AllOffers.Add(remembered.ToOffer());
                     }
                 }
                 else
                 {
+                    if (onlyProvider != null)
+                    {
+                        foreach (var previous in AllOffers.Where(g => g.SourceName == source && g.IsInLiveFeed).ToArray())
+                        {
+                            var cached = SavedGame.FromOffer(previous).ToOffer(cached: true, "STALE · Retry required");
+                            cached.LastFetchedUtc = previous.LastFetchedUtc;
+                            previous.CoverImage?.Dispose();
+                            previous.IsInLiveFeed = false;
+                            AllOffers[AllOffers.IndexOf(previous)] = cached;
+                        }
+                    }
                     _sourceHealth[source] = $"{source}: Unavailable ({error}) · " + CachedAge(source);
                 }
                 UpdateSourceHealth();
@@ -476,13 +501,15 @@ public partial class MainWindow : Window
 
                 // Paint partial results immediately; never wait for the slowest API.
                 ApplyFilters();
-                StatusText.Text = $"{finished}/{_providers.Count} feeds checked · {received} offers loaded · " +
+                StatusText.Text = $"{finished}/{providers.Length} feeds checked · {received} offers loaded · " +
                     (errors.Count > 0 ? string.Join("; ", errors) : $"Latest: {source}");
             }
 
             SaveLibrary();
-            var added = RecordRefreshResult(liveGames.Select(OfferIdentity.Key), failedSources, liveGames.GroupBy(OfferIdentity.Key).ToDictionary(g => g.Key, g => g.First().Title));
-            RecordActivity(_refreshTrigger, received, added, feedResults);
+            if (onlyProvider != null)
+                failedFeeds = failedFeeds.Where(source => source != onlyProvider).Concat(failedSources).ToArray();
+            var added = onlyProvider != null ? 0 : RecordRefreshResult(liveGames.Select(OfferIdentity.Key), failedSources, liveGames.GroupBy(OfferIdentity.Key).ToDictionary(g => g.Key, g => g.First().Title));
+            RecordActivity(onlyProvider == null ? _refreshTrigger : $"Retry {onlyProvider}", received, added, feedResults);
             if (received == 0)
             {
                 StatusText.Text = errors.Count > 0
@@ -491,7 +518,7 @@ public partial class MainWindow : Window
                 return;
             }
 
-            StatusText.Text = $"{received} offers loaded from {_providers.Count} feeds" +
+            StatusText.Text = $"{received} offers loaded from {providers.Length} feed(s)" +
                 (errors.Count > 0 ? " · Unavailable: " + string.Join("; ", errors) : "") +
                 $" · {VisibleOffers.Count} match your current filters";
             _ = VerifyGiveawaysAsync(liveGames, token);
@@ -508,6 +535,7 @@ public partial class MainWindow : Window
         {
             _isLoading = false;
             RefreshButton.IsEnabled = true;
+            FeedRetryButtons.IsEnabled = true;
             SetTrayRefreshing(false);
             UpdateStats();
         }

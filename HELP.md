@@ -43,11 +43,12 @@ In Details, set your play status: Not started, Playing or Finished. It is saved 
 ♡ / ♥ adds or removes an offer from your Wishlist. □ / ✓ manually marks it claimed or undoes that mark; LootDrop cannot see your store account. Each button's hover text describes its current action.
 Use No longer free inside Details to hide a bad offer from Discovery on this PC. You can undo the flag there. This is a local flag, not a report sent to a provider.
 Opening a website never marks an offer claimed automatically.
+Opt in to expiry reminders in Settings > General. While LootDrop runs, it groups current wishlisted offers ending within 24 hours (shown in your local time). The app uses local dedupe and a six-hour cooldown without changing feed polling or accessing store accounts.
 
 ## Feeds, offline cache and source health
 
-Hover over the Feeds button for each provider's status and last success. Click it for a pinned explanation. A warning indicates a source problem or unreadable cache.
-If a source fails, its last successful results may remain visible with a Cached label and disabled opening. Healthy sources continue updating. A successful empty response retires that source's cached offers. Refresh normally runs every 20 minutes while the app is running.
+Hover over the Feeds button for each provider's status and last success. Click it for details and Retry buttons that contact only the selected provider. A warning indicates a source problem or unreadable cache.
+If a source fails, its last successful results may remain visible with a Stale data label and disabled opening. Healthy sources continue updating. A successful empty response retires that source's cached offers. Refresh normally runs every 20 minutes while the app is running.
 
 ## Duplicate groups and separate store routes
 
@@ -62,7 +63,7 @@ Hover over All Platforms for live counts. Savings/value figures use providers' a
 ## Backups, export, import and recovery
 
 Settings contains Export library, Import / review and Restore backup. Before the first library change each UTC day, a snapshot is saved; the 20 newest managed snapshots are kept.
-Import/restore shows a preview before replacing saved offers and named themes. Cancel leaves the collection unchanged. Existing bytes are backed up first. Imported wallpaper paths and device/startup preferences are not applied.
+Import/restore shows offers added, removed and changed, and which preference categories are preserved before replacing saved offers and named themes. Undo last restore uses the verified local safety snapshot, but will not overwrite later library changes. Cancel leaves the collection unchanged. Existing bytes are backed up first. Imported wallpaper paths and device/startup preferences are not applied.
 Exports contain collection information and links. They are not encrypted; share deliberately. A damaged backup can stop saving rather than silently replacing your only recovery copy.
 
 ## Themes, wallpaper and performance

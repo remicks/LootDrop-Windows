@@ -19,10 +19,18 @@ public sealed class LibraryImportPreview
     internal LibraryImportPreview(byte[] data, string hash, LibraryState state, string oldSummary)
     {
         Data = data.ToArray(); BeforeHash = hash; GameCount = state.Games.Count; ThemeCount = state.CustomThemes.Count;
-        var sample = string.Join("\n", state.Games.Take(5).Select(g => "• " + g.Title.Replace('\r', ' ').Replace('\n', ' ')[..Math.Min(g.Title.Length, 72)]));
-        Summary = $"Incoming: {GameCount} saved offers, {ThemeCount} named themes.\n{oldSummary}\n\nFirst incoming offers:\n{sample}\n\nThis replaces your saved collection and named themes. Valid current appearance, startup and device settings stay unchanged. Imported wallpaper paths are cleared. A recovery backup is saved first. No links will open.";
+        Summary = $"Incoming: {GameCount} saved offers, {ThemeCount} named themes.\n{oldSummary}\n\nThis replaces your saved collection and named themes. Current appearance, startup, updates and device preferences stay unchanged when readable. Incoming wallpapers are not applied. A safety snapshot is saved first. No links will open.";
     }
 }
+public sealed record LibraryRestoreResult(LibraryState State, LibraryRestoreUndo? Undo);
+public sealed class LibraryRestoreUndo
+{
+    internal LibraryRestoreUndo(string name, string before, string after) => (Name, BeforeHash, AppliedHash) = (name, before, after);
+    internal string Name { get; }
+    internal string BeforeHash { get; }
+    internal string AppliedHash { get; }
+}
+
 public sealed class LibraryExport
 {
     public string Format { get; set; } = "LootDrop-Version2-Library";
@@ -83,33 +91,77 @@ public sealed class LibraryTransferService(LocalLibraryService library)
     {
         var state = Parse(bytes);
         var before = Current();
-        var summary = "Current library is empty.";
+        var summary = DescribeChanges(new LibraryState(), state);
         if (before != null)
         {
-            try { var old = Parse(before); summary = $"Current: {old.Games.Count} saved offers, {old.CustomThemes.Count} named themes."; }
+            try { var old = Parse(before); summary = DescribeChanges(old, state); }
             catch (Exception ex) when (ex is JsonException or InvalidDataException)
             { summary = "Current library is unreadable; its original bytes will be backed up. Unreadable device settings cannot be recovered and will use defaults."; }
         }
         return new LibraryImportPreview(bytes, Hash(before), state, summary);
     }
-    public LibraryState Apply(LibraryImportPreview preview)
+    public LibraryState Apply(LibraryImportPreview preview) => ApplyWithUndo(preview).State;
+
+    public LibraryRestoreResult ApplyWithUndo(LibraryImportPreview preview)
     {
         var incoming = Parse(preview.Data);
         var before = Current();
         if (Hash(before) != preview.BeforeHash) throw new IOException("Library changed since preview. Review the import again.");
         var state = new LibraryState();
+        string? undoFile = null;
         if (before != null)
         {
-            try { state = Parse(before); }
+            var stem = SafetyStem();
+            try { state = Parse(before); undoFile = stem + ".json"; }
             catch (Exception ex) when (ex is JsonException or InvalidDataException) { }
-            Backup(before, "before-restore-" + DateTime.UtcNow.ToString("yyyyMMddTHHmmssfff") + "-" + Guid.NewGuid().ToString("N"));
+            Backup(before, stem);
         }
         state.Games = incoming.Games;
         state.CustomThemes = incoming.CustomThemes.Select(t => new CustomThemeRecord { Name = t.Name, Hex = t.Hex, BasePreset = t.BasePreset }).ToList();
         // Never copy imported startup, renderer, wallpaper or other device preferences.
+        if (Hash(Current()) != preview.BeforeHash) throw new IOException("Library changed while preparing restore. Review the import again.");
+        var written = library.ReplaceReviewed(state);
+        return new LibraryRestoreResult(state, undoFile == null ? null : new LibraryRestoreUndo(undoFile, Hash(before), Hash(written)));
+    }
+
+    private static string SafetyStem() => "before-restore-" + DateTime.UtcNow.ToString("yyyyMMddTHHmmssfff") + "-" + Guid.NewGuid().ToString("N");
+
+    public LibraryState Undo(LibraryRestoreUndo undo)
+    {
+        var current = Current();
+        if (current == null || Hash(current) != undo.AppliedHash)
+            throw new IOException("The library has changed since this restore. Review a backup instead.");
+        var previous = SafeLocalFiles.Read(Path.Combine(BackupDirectory, undo.Name), MaxBytes);
+        if (Hash(previous) != undo.BeforeHash)
+            throw new IOException("The safety snapshot no longer matches the reviewed restore.");
+        var state = Parse(previous);
+        Backup(current, SafetyStem()); // Keep the just-undone version recoverable too.
+        if (Hash(Current()) != undo.AppliedHash) throw new IOException("The library changed while preparing undo.");
         library.ReplaceReviewed(state);
         return state;
     }
+
+    private static string DescribeChanges(LibraryState old, LibraryState incoming)
+    {
+        var previous = old.Games.ToDictionary(OfferIdentity.Key);
+        var next = incoming.Games.ToDictionary(OfferIdentity.Key);
+        string Names(IEnumerable<SavedGame> items)
+        {
+            var names = items.Take(5).Select(g => new string(g.Title.Where(c => !char.IsControl(c)).Take(72).ToArray())).ToArray();
+            return names.Length == 0 ? "" : " (" + string.Join(", ", names) + ")";
+        }
+        var added = next.Where(pair => !previous.ContainsKey(pair.Key)).Select(pair => pair.Value).ToArray();
+        var removed = previous.Where(pair => !next.ContainsKey(pair.Key)).Select(pair => pair.Value).ToArray();
+        string VisibleFields(SavedGame g) => JsonSerializer.Serialize(new { g.Title, g.Description, g.Platforms, g.ClaimUrl, g.Worth, g.ExpiresAtUtc, g.IsWishlisted, g.IsClaimed, g.IsReportedNotFree, g.PlayStatus });
+        var changed = next.Where(pair => previous.TryGetValue(pair.Key, out var current) &&
+            VisibleFields(pair.Value) != VisibleFields(current)).Select(pair => pair.Value).ToArray();
+        string ThemeKey(CustomThemeRecord theme) => JsonSerializer.Serialize(new { theme.Name, theme.Hex, theme.BasePreset });
+        var namedChanges = !old.CustomThemes.Select(ThemeKey).OrderBy(x => x, StringComparer.Ordinal)
+            .SequenceEqual(incoming.CustomThemes.Select(ThemeKey).OrderBy(x => x, StringComparer.Ordinal)) ||
+            old.CustomThemes.Any(t => !string.IsNullOrEmpty(t.BackgroundPath));
+        return $"Offers added: {added.Length}{Names(added)}\nOffers removed: {removed.Length}{Names(removed)}\nOffers changed: {changed.Length}{Names(changed)}\nNamed themes: {(namedChanges ? "will change" : "no change")} ({old.CustomThemes.Count} → {incoming.CustomThemes.Count}).\nDevice preferences: unchanged (active appearance, startup, tray and updates).";
+    }
+
     /// <summary>Today's daily snapshot (UTC date), whether or not it exists yet.</summary>
     internal static string DailyBackupPath(string root, DateTime utcNow) => Path.Combine(root, "Backups", DailyStem(utcNow) + ".json");
     private static string DailyStem(DateTime utcNow) => "daily-" + utcNow.ToString("yyyyMMdd");
