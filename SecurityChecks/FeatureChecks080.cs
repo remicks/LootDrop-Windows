@@ -209,7 +209,7 @@ internal static class FeatureChecks080
         check(window.FindControl<Border>("SettingsActivityPanel")!.IsVisible && list.ItemCount==1 && !window.FindControl<TextBlock>("ActivityEmptyText")!.IsVisible,"Activity & reports lists recorded refreshes");
         Click("ClearActivityButton");
         check(list.ItemCount==0 && window.FindControl<TextBlock>("ActivityEmptyText")!.IsVisible,"Clear activity empties the log");
-        check(!window.FindControl<Button>("InstallUpdateButton")!.IsEnabled && (window.FindControl<TextBlock>("InstallUpdateNote")!.Text ?? "").Contains("portable or unzipped"),"Install update stays off without an update, and unzipped copies are told to download instead");
+        check(!window.FindControl<Button>("InstallUpdateButton")!.IsEnabled && (window.FindControl<TextBlock>("InstallUpdateNote")!.Text ?? "").Contains("Check for app updates"),"Install update stays off without an update and explains the next step");
 
         var wizard=new SetupWizardWindow(new SetupChoices("Purple","outfit",Array.Empty<string>(),Array.Empty<string>(),true,false,false,true,20),window.Resources,window.FontFamily,window.Icon);
         check(wizard.Page==0 && !wizard.BackButton.IsEnabled && wizard.NextButton.Content as string=="Next","Setup starts on step one");

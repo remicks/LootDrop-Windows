@@ -166,8 +166,8 @@ public partial class App : Application
     {
         foreach (var tray in TrayIcon.GetIcons(this) ?? new TrayIcons())
             foreach (var item in tray.Menu?.Items.OfType<NativeMenuItem>() ?? Enumerable.Empty<NativeMenuItem>())
-                if (item.Header is string h && (h == "Check for updates" || h.StartsWith("Install update", StringComparison.Ordinal)))
-                    item.Header = tag == null ? "Check for updates" : $"Install update ({tag})…";
+                if (item.Header is string h && (h == "Check for app updates" || h.StartsWith("Install update", StringComparison.Ordinal)))
+                    item.Header = tag == null ? "Check for app updates" : $"Install update ({tag})…";
     }
 
     private void TrayShow_Click(object? sender, EventArgs e) => _window?.RestoreFromTray();

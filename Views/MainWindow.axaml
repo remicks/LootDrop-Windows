@@ -170,13 +170,12 @@
                             Click="Navigation_Click"
                             HorizontalContentAlignment="Left">⚙  Settings</Button>
                     <StackPanel x:Name="SettingsSubmenu" IsVisible="False" Margin="24,2,4,8" Spacing="1"><Button Classes="settings-link" Tag="general" Click="SettingsCategory_Click" Content="General"/>
-<Button Classes="settings-link" Tag="startup" Click="SettingsCategory_Click" Content="Startup &amp; tray"/>
-<Button Classes="settings-link" Tag="layout" Click="SettingsCategory_Click" Content="Window &amp; layout"/>
-<Button Classes="settings-link" Tag="appearance" Click="SettingsCategory_Click" Content="Appearance &amp; fonts"/>
-<Button Classes="settings-link" Tag="library" Click="SettingsCategory_Click" Content="Library &amp; backups"/>
+<Button Classes="settings-link" Tag="startup" Click="SettingsCategory_Click" Content="Window &amp; tray"/>
+<Button Classes="settings-link" Tag="appearance" Click="SettingsCategory_Click" Content="Appearance"/>
 <Button Classes="settings-link" Tag="updates" Click="SettingsCategory_Click" Content="Updates"/>
-<Button Classes="settings-link" Tag="activity" Click="SettingsCategory_Click" Content="Activity &amp; reports"/>
-<Button Classes="settings-link" Tag="about" Click="SettingsCategory_Click" Content="About LootDrop"/></StackPanel>
+<Button Classes="settings-link" Tag="about" Click="SettingsCategory_Click" Content="Help &amp; About"/>
+<Button Classes="settings-link" Tag="library" Click="SettingsCategory_Click" Content="Library &amp; backups"/>
+<Button Classes="settings-link" Tag="activity" Click="SettingsCategory_Click" Content="Activity &amp; reports"/></StackPanel>
 
                     <Button x:Name="NavThemes" ToolTip.Tip="Themes" Tag="themes"
                             Click="Navigation_Click"
@@ -568,8 +567,8 @@
                           IsVisible="False" VerticalScrollBarVisibility="Auto">
                 <StackPanel x:Name="SettingsPage" Margin="25" Spacing="18" MaxWidth="900" HorizontalAlignment="Stretch">
                     <TextBlock Text="PREFERENCES" Foreground="{DynamicResource AccentBrightBrush}" FontSize="11" FontWeight="Bold"/>
-                    <ComboBox x:Name="SettingsCategoryBox" IsVisible="False" HorizontalAlignment="Stretch" SelectionChanged="SettingsCategory_Changed" AutomationProperties.Name="Settings category"><ComboBoxItem Content="General"/><ComboBoxItem Content="Startup &amp; tray"/><ComboBoxItem Content="Window &amp; layout"/><ComboBoxItem Content="Appearance &amp; fonts"/><ComboBoxItem Content="Library &amp; backups"/><ComboBoxItem Content="Updates"/><ComboBoxItem Content="Activity &amp; reports"/><ComboBoxItem Content="About LootDrop"/></ComboBox>
-                    <TextBlock x:Name="SettingsCategoryTitle" Text="General" Classes="heading"/>
+                    <ComboBox x:Name="SettingsCategoryBox" IsVisible="False" HorizontalAlignment="Stretch" SelectionChanged="SettingsCategory_Changed" AutomationProperties.Name="Settings category"><ComboBoxItem Content="General"/><ComboBoxItem Content="Window &amp; tray"/><ComboBoxItem Content="Appearance"/><ComboBoxItem Content="Updates"/><ComboBoxItem Content="Help &amp; About"/><ComboBoxItem Content="Library &amp; backups"/><ComboBoxItem Content="Activity &amp; reports"/></ComboBox>
+                    <TextBlock x:Name="SettingsCategoryTitle" Focusable="True" Text="General" Classes="heading"/>
                     <TextBlock x:Name="SettingsCategoryDescription" Text="Choose how LootDrop works for you."
                                Classes="muted" TextWrapping="Wrap"/>
 
@@ -631,7 +630,7 @@
                             <TextBlock Text="Show/hide shortcut (works from any app)" Classes="muted"/>
                             <ComboBox x:Name="ShowHotkeyBox" Width="220" HorizontalAlignment="Left" AutomationProperties.Name="Show or hide shortcut"/>
                             <TextBlock x:Name="HotkeyStatusText" FontSize="11" TextWrapping="Wrap" Classes="muted"/>
-                            <TextBlock Text="Windows startup uses a per-user startup entry; no administrator permission is required. When in the tray, click its icon to show or hide LootDrop, or right-click it for Open / Hide / Settings / Pause auto-refresh / Check for updates / Exit. The tray icon shows a small dot while refreshing (blue), when a feed has a problem (amber) or when new offers arrived while LootDrop was hidden (green)."
+                            <TextBlock Text="Windows startup uses a per-user startup entry; no administrator permission is required. When in the tray, click its icon to show or hide LootDrop, or right-click it for Open / Hide / Settings / Pause auto-refresh / Check for app updates / Exit. The tray icon shows a small dot while refreshing (blue), when a feed has a problem (amber) or when new offers arrived while LootDrop was hidden (green)."
                                        TextWrapping="Wrap" Classes="muted"/>
                             <TextBlock x:Name="StartupStatusText" Foreground="{DynamicResource MutedTextBrush}"
                                        FontSize="11" TextWrapping="Wrap"/>
@@ -657,7 +656,7 @@
                             <TextBlock Text="Navigation" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource AccentBrightBrush}"/>
                             <CheckBox MinHeight="44" Theme="{StaticResource PreferenceSwitch}" x:Name="SidebarCollapsedCheck" Content="Use compact icon-only sidebar" Foreground="{DynamicResource PrimaryTextBrush}"/>
                             <TextBlock Text="Sidebar position" Classes="muted"/>
-                            <ComboBox x:Name="SidebarPositionBox" Width="220" HorizontalAlignment="Left" SelectedIndex="0">
+                            <ComboBox x:Name="SidebarPositionBox" AutomationProperties.Name="Sidebar position" Width="220" HorizontalAlignment="Left" SelectedIndex="0">
                                 <ComboBoxItem Content="Left"/>
                                 <ComboBoxItem Content="Right"/>
                             </ComboBox>
@@ -685,18 +684,19 @@
                         <StackPanel Spacing="12">
                             <TextBlock Text="Display &amp; performance" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource AccentBrightBrush}"/>
                             <TextBlock Text="Window opacity (65–100%)" Classes="muted"/>
-                            <Slider x:Name="WindowOpacitySlider" Minimum="65" Maximum="100" Value="100" TickFrequency="5"/>
+                            <Slider x:Name="WindowOpacitySlider" AutomationProperties.Name="Window opacity" Minimum="65" Maximum="100" Value="100" TickFrequency="5"/>
                             <TextBlock x:Name="WindowOpacityLabel" Classes="muted" Text="100%"/>
                             <TextBlock Text="Wallpaper brightness (dark overlay)" Classes="muted"/>
-                            <Slider x:Name="WallpaperDimSlider" Minimum="0" Maximum="95" Value="72" TickFrequency="5"/>
+                            <Slider x:Name="WallpaperDimSlider" AutomationProperties.Name="Wallpaper dimming" Minimum="0" Maximum="95" Value="72" TickFrequency="5"/>
                             <TextBlock x:Name="WallpaperDimLabel" Classes="muted" Text="72% dimmed"/>
                             <CheckBox MinHeight="44" Theme="{StaticResource PreferenceSwitch}" x:Name="LowGraphicsCheck" Content="Low graphics mode (disable wallpaper and cover downloads; refresh after turning off)" Foreground="{DynamicResource PrimaryTextBrush}"/>
                             <TextBlock Text="Graphics renderer (takes effect after restart)" Classes="muted"/>
-                            <ComboBox x:Name="RendererBox" HorizontalAlignment="Stretch" SelectedIndex="0">
+                            <ComboBox x:Name="RendererBox" AutomationProperties.Name="Graphics renderer" HorizontalAlignment="Stretch" SelectedIndex="0">
                                 <ComboBoxItem Content="Automatic (GPU with software fallback)"/>
                                 <ComboBoxItem Content="Software only (CPU)"/>
                             </ComboBox>
                             <TextBlock Text="Software mode may help with problematic graphics drivers, but can use more CPU. Lower window opacity is a visual effect, not a performance optimization." Classes="muted" TextWrapping="Wrap"/>
+                            <Button Content="Restore appearance defaults…" Click="ResetAppearance_Click" HorizontalAlignment="Left"/>
                         </StackPanel>
                     </Border>
 
@@ -714,21 +714,24 @@
                     </Border>
                     <Border Classes="settings-card" x:Name="UpdatesPanel" Background="{DynamicResource PanelBrush}" >
                         <StackPanel Spacing="12">
-                            <TextBlock Text="Release updates" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource TextAccentBrush}"/>
+                            <TextBlock Text="App updates" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource TextAccentBrush}"/>
                             <TextBlock x:Name="InstalledVersionText"/>
-                            <TextBlock Text="LootDrop checks public releases from remicks/LootDrop-Windows on GitHub. When an update is out, an Update button appears at the bottom of the navigation; click it to install. GitHub receives your network address; no store credentials or collection data are sent." TextWrapping="Wrap" Classes="muted"/>
+                            <TextBlock x:Name="AvailableVersionText" Text="Available version: not checked"/>
+                            <TextBlock x:Name="ChannelStatusText" Text="Channel: Tester releases included"/>
+                            <TextBlock x:Name="LastCheckedText" Text="Last checked: not yet"/>
+                            <TextBlock Text="LootDrop checks public releases from remicks/LootDrop-Windows on GitHub. Checking does not download or install anything. GitHub receives your network address; no store credentials or collection data are sent." TextWrapping="Wrap" Classes="muted"/>
                             <CheckBox MinHeight="44" Theme="{StaticResource PreferenceSwitch}" x:Name="CheckUpdatesAutomaticallyCheck" Content="Check for updates automatically (about once a day)" IsChecked="True" Foreground="{DynamicResource PrimaryTextBrush}"/>
                             <CheckBox x:Name="IncludePrereleasesCheck" Content="Include tester prereleases" IsChecked="True" ToolTip.Tip="On by default, because every LootDrop build so far is a tester prerelease. Turn off to get only stable releases."/>
-                            <WrapPanel><Button x:Name="CheckUpdatesButton" Content="Check for updates" Click="CheckUpdates_Click"/><Button x:Name="CancelUpdateButton" Content="Cancel" IsEnabled="False" Click="CancelUpdate_Click"/><Button x:Name="ReleaseNotesButton" Content="View release on GitHub ↗" IsEnabled="False" Click="UpdateReleaseNotes_Click"/></WrapPanel>
+                            <WrapPanel><Button x:Name="CheckUpdatesButton" Content="Check for app updates" Click="CheckUpdates_Click"/><Button x:Name="CancelUpdateButton" Content="Cancel" IsEnabled="False" Click="CancelUpdate_Click"/><Button x:Name="ReleaseNotesButton" Content="Release notes ↗" IsEnabled="False" Click="UpdateReleaseNotes_Click"/></WrapPanel>
                             <TextBlock x:Name="UpdateStatusText" Text="No update check yet this session." TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
                             <ComboBox x:Name="UpdatePackages" HorizontalAlignment="Stretch" PlaceholderText="Available installer or portable package" AutomationProperties.Name="Update package"/>
                             <WrapPanel>
                                 <Button x:Name="InstallUpdateButton" Content="Install update…" IsEnabled="False" Click="InstallUpdate_Click"
-                                        ToolTip.Tip="Downloads the update, checks its SHA-256, installs it and restarts LootDrop with your collection. Asks first."/>
+                                        ToolTip.Tip="Asks first, then checks the signed checksum list and package SHA-256 before installing and restarting."/>
                                 <Button x:Name="DownloadUpdateButton" Content="Download package instead…" IsEnabled="False" Click="DownloadUpdate_Click"/>
                             </WrapPanel>
                             <TextBlock x:Name="InstallUpdateNote" TextWrapping="Wrap" Classes="muted" FontSize="11"/>
-                            <TextBlock Text="Unsigned test builds: a matching SHA-256 confirms the download matches GitHub's record of the release, not that it is safe or signed. Nothing is downloaded or installed until you choose Install update. Keep Windows security protection enabled." TextWrapping="Wrap" Classes="muted"/>
+                            <TextBlock Text="In-app downloads verify the publisher-signed checksum list and the package’s SHA-256. The Windows executable is not Authenticode-signed, so SmartScreen may show Unknown publisher. Keep Windows security protection enabled." TextWrapping="Wrap" Classes="muted"/>
                             <Expander Header="Release notes" HorizontalAlignment="Stretch"><ScrollViewer MaxHeight="240"><TextBlock x:Name="UpdateNotesText" Margin="12" TextWrapping="Wrap"/></ScrollViewer></Expander>
                         </StackPanel>
                     </Border>
@@ -757,6 +760,16 @@
                     <!-- Read-only About section: credits and links will be populated in a future release. -->
                     <Border x:Name="SettingsAboutPanel" Classes="settings-card" Background="{DynamicResource PanelBrush}" >
                         <StackPanel Spacing="12">
+                            <TextBlock x:Name="AboutVersionText" TextWrapping="Wrap"/>
+                            <WrapPanel>
+                                <Button Content="Search Help (F1)" Click="SearchHelp_Click"/>
+                                <Button Content="Release notes ↗" Tag="notes" Click="OpenSupportLink_Click"/>
+                                <Button Content="Project on GitHub ↗" Tag="source" Click="OpenSupportLink_Click"/>
+                                <Button Content="Report an issue ↗" Tag="issue" Click="OpenSupportLink_Click"/>
+                            </WrapPanel>
+                            <TextBlock x:Name="SupportLinkStatus" Classes="muted" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+                            <Button Content="Preview diagnostics…" Click="PreviewDiagnostics_Click" HorizontalAlignment="Left"/>
+                            <TextBlock Text="Preview and copy a small summary locally. Nothing is sent automatically." Classes="muted" TextWrapping="Wrap"/>
                             <TextBlock Text="Made for game discovery" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource AccentBrightBrush}"/>
                             <Border x:Name="DeveloperCredit" Background="{DynamicResource CardBrush}" Padding="12" CornerRadius="8">
                                 <Grid ColumnDefinitions="72,*" ColumnSpacing="14">
@@ -843,20 +856,6 @@
                     <TextBlock Text="Themes" Classes="heading"/>
                     <TextBlock Text="Choose a preset for coordinated colors. App icons match the theme by default, or you can choose a separate icon below."
                                Classes="muted" TextWrapping="Wrap"/>
-                    <Border Background="{DynamicResource PanelBrush}" CornerRadius="10" Padding="18">
-                        <StackPanel Spacing="12">
-                            <TextBlock Text="APP ICONS · EIGHT EMBEDDED COLORS" FontWeight="Bold" Foreground="{DynamicResource TextAccentBrush}"/>
-                            <Grid ColumnDefinitions="48,*" ColumnSpacing="14">
-                                <Image x:Name="SelectedIconPreview" Width="40" Height="40" RenderOptions.BitmapInterpolationMode="HighQuality" AutomationProperties.Name="Selected application icon"/>
-                                <ComboBox x:Name="AppIconBox" Grid.Column="1" SelectionChanged="AppIcon_Changed" HorizontalAlignment="Stretch" AutomationProperties.Name="Application icon color">
-                                    <ComboBox.ItemTemplate><DataTemplate x:DataType="services:AppIconChoice"><StackPanel Orientation="Horizontal" Spacing="10"><Image Source="{Binding Preview}" Width="24" Height="24"/><TextBlock Text="{Binding Label}" VerticalAlignment="Center"/></StackPanel></DataTemplate></ComboBox.ItemTemplate>
-                                </ComboBox>
-                            </Grid>
-                            <TextBlock Text="Choose an icon independently of the app colors, or keep Match app theme. All eight are inside LootDrop.exe and available in Windows’ Change Icon dialog." Classes="muted" TextWrapping="Wrap"/>
-                            <Button x:Name="CreateIconShortcutButton" Content="Create separate themed desktop shortcut" Click="CreateIconShortcut_Click" HorizontalAlignment="Left" ToolTip.Tip="Creates a new named shortcut using this EXE’s selected icon. Existing shortcuts and taskbar pins are not edited. Available in installed/portable builds."/>
-                            <TextBlock x:Name="AppIconStatus" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
-                        </StackPanel>
-                    </Border>
                     <Border Background="{DynamicResource PanelBrush}" CornerRadius="10" Padding="18">
                         <StackPanel Spacing="12">
                             <TextBlock Text="PRESET THEMES" FontWeight="Bold" Foreground="{DynamicResource AccentBrightBrush}"/>
@@ -999,30 +998,38 @@
                             <TextBlock Text="Enter a HEX value (#RRGGBB), or adjust the red, green and blue channels (0–255)."
                                        Classes="muted" TextWrapping="Wrap"/>
                             <StackPanel Orientation="Horizontal" Spacing="10">
-                                <StackPanel Spacing="5"><TextBlock Text="HEX" Classes="muted"/><TextBox x:Name="CustomHexBox" Width="125" Text="#A448F4"/></StackPanel>
-                                <StackPanel Spacing="5"><TextBlock Text="R" Classes="muted"/><TextBox x:Name="RedBox" Width="60" Text="164"/></StackPanel>
-                                <StackPanel Spacing="5"><TextBlock Text="G" Classes="muted"/><TextBox x:Name="GreenBox" Width="60" Text="72"/></StackPanel>
-                                <StackPanel Spacing="5"><TextBlock Text="B" Classes="muted"/><TextBox x:Name="BlueBox" Width="60" Text="244"/></StackPanel>
+                                <StackPanel Spacing="5"><TextBlock Text="HEX" Classes="muted"/><TextBox x:Name="CustomHexBox" AutomationProperties.Name="Accent HEX code" Width="125" Text="#A448F4"/></StackPanel>
+                                <StackPanel Spacing="5"><TextBlock Text="R" Classes="muted"/><TextBox x:Name="RedBox" AutomationProperties.Name="Accent red value" Width="60" Text="164"/></StackPanel>
+                                <StackPanel Spacing="5"><TextBlock Text="G" Classes="muted"/><TextBox x:Name="GreenBox" AutomationProperties.Name="Accent green value" Width="60" Text="72"/></StackPanel>
+                                <StackPanel Spacing="5"><TextBlock Text="B" Classes="muted"/><TextBox x:Name="BlueBox" AutomationProperties.Name="Accent blue value" Width="60" Text="244"/></StackPanel>
                             </StackPanel>
                             <WrapPanel>
-                                <Button Content="Apply HEX" Click="ApplyCustomHex_Click"/>
-                                <Button Content="Apply RGB" Click="ApplyCustomRgb_Click"/>
+                                <Button Content="Preview HEX" Click="ApplyCustomHex_Click"/>
+                                <Button Content="Preview RGB" Click="ApplyCustomRgb_Click"/>
                             </WrapPanel>
                             <Border x:Name="CustomColorSwatch" Height="30" CornerRadius="6" Background="#A448F4"/>
-                            <TextBlock x:Name="ThemeErrorText" Foreground="{DynamicResource MutedTextBrush}" TextWrapping="Wrap"/>
+                            <TextBlock x:Name="ThemeErrorText" AutomationProperties.LiveSetting="Polite" Foreground="{DynamicResource MutedTextBrush}" TextWrapping="Wrap"/>
                             <TextBlock Text="RGB PICKER — drag the sliders to preview" Foreground="{DynamicResource AccentBrightBrush}" FontWeight="Bold"/>
                             <TextBlock Text="Red" Classes="muted"/>
-                            <Slider x:Name="RedSlider" Minimum="0" Maximum="255" Value="164"/>
+                            <Slider x:Name="RedSlider" AutomationProperties.Name="Preview red channel" Minimum="0" Maximum="255" Value="164"/>
                             <TextBlock Text="Green" Classes="muted"/>
-                            <Slider x:Name="GreenSlider" Minimum="0" Maximum="255" Value="72"/>
+                            <Slider x:Name="GreenSlider" AutomationProperties.Name="Preview green channel" Minimum="0" Maximum="255" Value="72"/>
                             <TextBlock Text="Blue" Classes="muted"/>
-                            <Slider x:Name="BlueSlider" Minimum="0" Maximum="255" Value="244"/>
+                            <Slider x:Name="BlueSlider" AutomationProperties.Name="Preview blue channel" Minimum="0" Maximum="255" Value="244"/>
+                            <WrapPanel>
+                                <Button x:Name="ApplyAccentPreviewButton" Content="Save accent" IsEnabled="False" Click="ApplyAccentPreview_Click"/>
+                                <Button x:Name="DiscardAccentPreviewButton" Content="Discard preview" IsEnabled="False" Click="DiscardAccentPreview_Click"/>
+                                <Button Content="Import palette…" Click="ImportPalette_Click"/>
+                                <Button Content="Export palette…" Click="ExportPalette_Click"/>
+                            </WrapPanel>
+                            <TextBlock Text="Palette files contain only the saved accent, not a background, fonts, icons, or other settings." Classes="muted" TextWrapping="Wrap"/>
+                            <TextBlock x:Name="PaletteTransferStatus" Classes="muted" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
                             <TextBlock Text="SAVE A NAMED CUSTOM THEME" Foreground="{DynamicResource AccentBrightBrush}" FontWeight="Bold"/>
                             <StackPanel Orientation="Horizontal" Spacing="8">
-                                <TextBox x:Name="CustomThemeNameBox" Width="220" PlaceholderText="My custom theme"/>
+                                <TextBox x:Name="CustomThemeNameBox" AutomationProperties.Name="Custom theme name" Width="220" PlaceholderText="My custom theme"/>
                                 <Button Content="Save theme" Click="SaveCustomTheme_Click"/>
                             </StackPanel>
-                            <ComboBox x:Name="SavedThemesBox" Width="280" HorizontalAlignment="Left" PlaceholderText="Saved custom themes"/>
+                            <ComboBox x:Name="SavedThemesBox" AutomationProperties.Name="Saved custom theme" Width="280" HorizontalAlignment="Left" PlaceholderText="Saved custom themes"/>
                             <WrapPanel>
                                 <Button Content="Load selected" Click="LoadSavedTheme_Click"/>
                                 <Button Content="Delete selected" Click="DeleteSavedTheme_Click"/>
@@ -1032,8 +1039,22 @@
                     </Border>
                     <Border Background="{DynamicResource PanelBrush}" CornerRadius="10" Padding="18">
                         <StackPanel Spacing="12">
+                            <TextBlock Text="APP ICONS · EIGHT EMBEDDED COLORS" FontWeight="Bold" Foreground="{DynamicResource TextAccentBrush}"/>
+                            <Grid ColumnDefinitions="48,*" ColumnSpacing="14">
+                                <Image x:Name="SelectedIconPreview" Width="40" Height="40" RenderOptions.BitmapInterpolationMode="HighQuality" AutomationProperties.Name="Selected application icon"/>
+                                <ComboBox x:Name="AppIconBox" Grid.Column="1" SelectionChanged="AppIcon_Changed" HorizontalAlignment="Stretch" AutomationProperties.Name="Application icon color">
+                                    <ComboBox.ItemTemplate><DataTemplate x:DataType="services:AppIconChoice"><StackPanel Orientation="Horizontal" Spacing="10"><Image Source="{Binding Preview}" Width="24" Height="24"/><TextBlock Text="{Binding Label}" VerticalAlignment="Center"/></StackPanel></DataTemplate></ComboBox.ItemTemplate>
+                                </ComboBox>
+                            </Grid>
+                            <TextBlock Text="Choose an icon independently of the app colors, or keep Match app theme. All eight are inside LootDrop.exe and available in Windows’ Change Icon dialog." Classes="muted" TextWrapping="Wrap"/>
+                            <Button x:Name="CreateIconShortcutButton" Content="Create separate themed desktop shortcut" Click="CreateIconShortcut_Click" HorizontalAlignment="Left" ToolTip.Tip="Creates a new named shortcut using this EXE’s selected icon. Existing shortcuts and taskbar pins are not edited. Available in installed/portable builds."/>
+                            <TextBlock x:Name="AppIconStatus" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Background="{DynamicResource PanelBrush}" CornerRadius="10" Padding="18">
+                        <StackPanel Spacing="12">
                             <TextBlock Text="CUSTOM BACKGROUND IMAGE" Foreground="{DynamicResource AccentBrightBrush}" FontWeight="Bold"/>
-                            <TextBlock Text="Choose a JPG or PNG wallpaper. LootDrop copies it to its local settings folder; a dark overlay keeps text readable."
+                            <TextBlock Text="Choose a JPG, PNG or WebP wallpaper. LootDrop copies it to its local settings folder; a dark overlay keeps text readable."
                                        Classes="muted" TextWrapping="Wrap"/>
                             <WrapPanel>
                                 <Button Content="Choose background image…" Click="ChooseBackground_Click"/>

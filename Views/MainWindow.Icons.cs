@@ -15,7 +15,7 @@ public partial class MainWindow
     }
     private void AppIcon_Changed(object? sender,SelectionChangedEventArgs e)
     {
-        if(!_isReady || AppIconBox.SelectedItem is not AppIconChoice choice)return;
+        if(!_isReady || updatingSettingsControls || AppIconBox.SelectedItem is not AppIconChoice choice)return;
         preferredIcon=choice.Key;ApplySavedIcon();SaveLibrary();
     }
     private string ApplyResolvedIcon(string matchingKey)

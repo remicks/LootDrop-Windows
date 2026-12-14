@@ -86,7 +86,8 @@ internal static class ThemeChecks
         // A custom color based on a light palette must preserve light surfaces across save/load.
         themeButtons.Single(b => (string)b.Tag! == "Mint Sorbet").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         window.FindControl<TextBox>("CustomHexBox")!.Text = "#315B97";
-        window.GetLogicalDescendants().OfType<Button>().Single(b => b.Content as string == "Apply HEX").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        window.GetLogicalDescendants().OfType<Button>().Single(b => b.Content as string == "Preview HEX").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        window.FindControl<Button>("ApplyAccentPreviewButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         var customState = new LocalLibraryService(folder).Load();
         check(customState.ThemeName == "Custom" && customState.CustomThemeBasePreset == "Mint Sorbet", "Custom accent preserves its light/pastel base palette");
         window.FindControl<TextBox>("CustomThemeNameBox")!.Text = "Mint custom";
@@ -101,6 +102,7 @@ internal static class ThemeChecks
         check(restored.Resources["AppBackgroundBrush"] is SolidColorBrush restoredBrush && restoredBrush.Color == Color.Parse(ThemeCatalog.Presets["Mint Sorbet"].Background), "Custom palette survives a fresh window load");
         restored.AllowExit(); restored.Close();
         FeatureChecks080.RunTrayWindow(check, Path.Combine(temporaryRoot, "tray-window"));
+        SharedUiChecks.Run(check, temporaryRoot);
         ThemeExpansionChecks.Run(check, temporaryRoot, screenshots);
         InterfaceChecks.RunWindow(check, temporaryRoot, screenshots);
         DesktopDockChecks.RunWindow(check, temporaryRoot, screenshots);
