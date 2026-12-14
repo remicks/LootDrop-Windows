@@ -4,29 +4,29 @@ using System.IO;
 
 namespace LootDrop.Services;
 
-/// <summary>
-/// Registers the current user's LootDrop executable in HKCU Run (no elevation required).
-/// Startup is opt-in and always passes --tray. Updates the path when an upgraded build is launched.
-/// </summary>
+// Current-user Run registration only. Without --tray, both logon and explicit launches open normally.
 public static class WindowsStartupService
 {
-    // Same key, value name and command as setup's "Start with Windows" (Installation), so both agree.
     private const string RunKey = Installation.DefaultRunKey;
     private const string ValueName = Installation.RunValueName;
 
-    public static bool IsEnabled()
+    private static string? HostedAssembly(string process) =>
+        Path.GetFileName(process).Equals("dotnet.exe", StringComparison.OrdinalIgnoreCase)
+            ? Path.Combine(AppContext.BaseDirectory, "LootDrop.dll") : null;
+
+    public static bool? GetRegisteredTrayMode()
     {
-        if (!OperatingSystem.IsWindows()) return false;
-        using var registry = Registry.CurrentUser.OpenSubKey(RunKey, writable: false);
         var process = Environment.ProcessPath;
-        if (string.IsNullOrWhiteSpace(process)) return false;
-        var expected = Path.GetFileName(process).Equals("dotnet.exe", StringComparison.OrdinalIgnoreCase)
-            ? $"\"{process}\" \"{Path.Combine(AppContext.BaseDirectory, "LootDrop.dll")}\" --tray"
-            : Installation.StartupCommand(process);
-        return string.Equals(registry?.GetValue(ValueName) as string, expected, StringComparison.OrdinalIgnoreCase);
+        if (!OperatingSystem.IsWindows() || string.IsNullOrWhiteSpace(process)) return null;
+        try
+        {
+            using var registry = Registry.CurrentUser.OpenSubKey(RunKey, writable: false);
+            return Installation.RegisteredTrayMode(registry?.GetValue(ValueName) as string, process, HostedAssembly(process));
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException) { return null; }
     }
 
-    public static void SetEnabled(bool enabled)
+    public static void SetEnabled(bool enabled, bool inTray)
     {
         if (!OperatingSystem.IsWindows())
             throw new PlatformNotSupportedException("Start with Windows is only available on Windows.");
@@ -44,19 +44,6 @@ public static class WindowsStartupService
         if (string.IsNullOrWhiteSpace(process))
             throw new InvalidOperationException("Could not determine the program location.");
 
-        string command;
-        if (Path.GetFileName(process).Equals("dotnet.exe", StringComparison.OrdinalIgnoreCase))
-        {
-            var assemblyPath = Path.Combine(AppContext.BaseDirectory, "LootDrop.dll");
-            if (string.IsNullOrWhiteSpace(assemblyPath))
-                throw new InvalidOperationException("Could not find the LootDrop assembly.");
-            command = $"\"{process}\" \"{assemblyPath}\" --tray";
-        }
-        else
-        {
-            command = Installation.StartupCommand(process);
-        }
-
-        registry.SetValue(ValueName, command, RegistryValueKind.String);
+        registry.SetValue(ValueName, Installation.StartupCommand(process, inTray, HostedAssembly(process)), RegistryValueKind.String);
     }
 }

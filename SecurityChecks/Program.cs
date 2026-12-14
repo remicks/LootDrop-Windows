@@ -1,4 +1,5 @@
 using System.Net;
+using Avalonia.Headless;
 using LootDrop.Services;
 using LootDrop.Models;
 using SkiaSharp;
@@ -15,6 +16,14 @@ void Throws(Action action, string name)
 {
     try { action(); } catch (Exception ex) when (ex is IOException or InvalidDataException) { Check(true, name); return; }
     throw new Exception("FAILED: " + name);
+}
+if (args.Contains("--tray-startup"))
+{
+    var scratch = Path.Combine(AppContext.BaseDirectory, "tray-fixtures-" + Guid.NewGuid().ToString("N"));
+    Avalonia.AppBuilder.Configure<LootDrop.App>().UseHeadless(new Avalonia.Headless.AvaloniaHeadlessPlatformOptions()).SetupWithoutStarting();
+    FeatureChecks080.RunTrayWindow(Check, scratch);
+    Console.WriteLine($"Completed {checks} tray/startup checks without registry writes.");
+    return;
 }
 foreach (var url in new[] { "http://store.epicgames.com/p/a", "file:///C:/test.exe", "javascript:alert(1)",
     "steam://run/123", "https://user:password@store.epicgames.com/a", "https://localhost/a",

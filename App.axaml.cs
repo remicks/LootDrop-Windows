@@ -171,6 +171,7 @@ public partial class App : Application
     }
 
     private void TrayShow_Click(object? sender, EventArgs e) => _window?.RestoreFromTray();
+    private void TrayHide_Click(object? sender, EventArgs e) => _window?.HideFromTray();
     private void TraySettings_Click(object? sender, EventArgs e) => _window?.OpenSettingsFromTray();
     private async void TrayCheckUpdates_Click(object? sender, EventArgs e)
     {

@@ -264,19 +264,29 @@ public sealed class Installation
     }
     private static readonly Regex InnoUninstallerFile = new(@"\Aunins[0-9]{3}\.(exe|dat|msg)\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
-    public string RunCommand(string folder) => StartupCommand(Path.Combine(folder, ExeName));
+    public string RunCommand(string folder, bool inTray = true) => StartupCommand(Path.Combine(folder, ExeName), inTray);
     /// <summary>The start with Windows command, shared with WindowsStartupService so both write the same value.</summary>
-    public static string StartupCommand(string executable) => "\"" + executable + "\" --tray";
-    public bool StartsWithWindows()
+    public static string StartupCommand(string executable, bool inTray = true, string? assembly = null) =>
+        "\"" + executable + "\"" + (assembly == null ? "" : " \"" + assembly + "\"") + (inTray ? " --tray" : "");
+    public static bool? RegisteredTrayMode(string? command, string executable, string? assembly = null) =>
+        string.Equals(command, StartupCommand(executable, true, assembly), StringComparison.OrdinalIgnoreCase) ? true :
+        string.Equals(command, StartupCommand(executable, false, assembly), StringComparison.OrdinalIgnoreCase) ? false : null;
+    public bool StartsWithWindows() => StartupTrayMode().HasValue;
+    public bool? StartupTrayMode()
     {
-        try { using var run = Registry.CurrentUser.OpenSubKey(RunKey); return run?.GetValue(RunValueName) is string; }
-        catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException) { return false; }
+        try
+        {
+            using var run = Registry.CurrentUser.OpenSubKey(RunKey);
+            return run?.GetValue(RunValueName) is string command
+                ? command.TrimEnd().EndsWith(" --tray", StringComparison.OrdinalIgnoreCase) : null;
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException) { return null; }
     }
     /// <summary>The same HKCU Run value LootDrop's own Start with Windows setting writes.</summary>
-    public void SetStartWithWindows(string folder, bool enabled)
+    public void SetStartWithWindows(string folder, bool enabled, bool inTray = true)
     {
         using var key = Registry.CurrentUser.CreateSubKey(RunKey);
-        if (enabled) key.SetValue(RunValueName, RunCommand(folder)); else key.DeleteValue(RunValueName, false);
+        if (enabled) key.SetValue(RunValueName, RunCommand(folder, inTray)); else key.DeleteValue(RunValueName, false);
     }
 
     public void CreateShortcuts(string folder, bool startMenu, bool desktop)

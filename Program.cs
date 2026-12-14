@@ -21,9 +21,13 @@ internal class Program
 
         // After a portable self-update the new copy waits for the old one to exit before taking its place.
         if (PortableUpdater.AfterUpdateProcess(args) is { } oldProcess) PortableUpdater.WaitForExit(oldProcess);
-        // One LootDrop per data folder: a second launch shows the running copy instead.
+        // One LootDrop per data folder. A visible launch shows the running copy; a tray launch leaves it alone.
         using var instance = SingleInstance.TryAcquire(AppPaths.DataRoot);
-        if (instance == null) { SingleInstance.SignalExisting(AppPaths.DataRoot); return 0; }
+        if (instance == null)
+        {
+            if (SingleInstance.ShouldShowExisting(args)) SingleInstance.SignalExisting(AppPaths.DataRoot);
+            return 0;
+        }
         App.Instance = instance;
         return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
     }
