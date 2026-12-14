@@ -617,8 +617,10 @@
                                       Content="Close button sends LootDrop to the system tray"
                                       IsChecked="False" Foreground="{DynamicResource PrimaryTextBrush}"/>
                             <CheckBox MinHeight="44" Theme="{StaticResource PreferenceSwitch}" x:Name="StartWithWindowsCheck"
-                                      Content="Start LootDrop with Windows, minimized to the tray"
+                                      Content="Start with Windows"
                                       IsChecked="False" Foreground="{DynamicResource PrimaryTextBrush}"/>
+                            <CheckBox MinHeight="44" Theme="{StaticResource PreferenceSwitch}" x:Name="StartInTrayCheck" Content="Start in tray"
+                                      IsChecked="False" ToolTip.Tip="Applies when LootDrop starts, even if Start with Windows is off." Foreground="{DynamicResource PrimaryTextBrush}"/>
                             <CheckBox MinHeight="44" Theme="{StaticResource PreferenceSwitch}" x:Name="ShowTaskbarButtonCheck"
                                       Content="Show a taskbar button while LootDrop is open"
                                       IsChecked="True" Foreground="{DynamicResource PrimaryTextBrush}"
@@ -629,7 +631,7 @@
                             <TextBlock Text="Show/hide shortcut (works from any app)" Classes="muted"/>
                             <ComboBox x:Name="ShowHotkeyBox" Width="220" HorizontalAlignment="Left" AutomationProperties.Name="Show or hide shortcut"/>
                             <TextBlock x:Name="HotkeyStatusText" FontSize="11" TextWrapping="Wrap" Classes="muted"/>
-                            <TextBlock Text="Windows startup uses a per-user startup entry; no administrator permission is required. When in the tray, click its icon to show or hide LootDrop, or right-click it for Show / Settings / Pause auto-refresh / Check for updates / Exit. The tray icon shows a small dot while refreshing (blue), when a feed has a problem (amber) or when new offers arrived while LootDrop was hidden (green)."
+                            <TextBlock Text="Windows startup uses a per-user startup entry; no administrator permission is required. When in the tray, click its icon to show or hide LootDrop, or right-click it for Open / Hide / Settings / Pause auto-refresh / Check for updates / Exit. The tray icon shows a small dot while refreshing (blue), when a feed has a problem (amber) or when new offers arrived while LootDrop was hidden (green)."
                                        TextWrapping="Wrap" Classes="muted"/>
                             <TextBlock x:Name="StartupStatusText" Foreground="{DynamicResource MutedTextBrush}"
                                        FontSize="11" TextWrapping="Wrap"/>

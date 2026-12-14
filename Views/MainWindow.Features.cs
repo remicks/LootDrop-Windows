@@ -229,8 +229,15 @@ public partial class MainWindow
     /// <summary>Tray icon click and the global shortcut: hide a visible window, otherwise bring it back.</summary>
     public void ToggleFromTray()
     {
-        if (IsVisible && WindowState != WindowState.Minimized && IsActive) HideToTray();
+        if (IsVisible && WindowState != WindowState.Minimized) HideFromTray();
         else RestoreFromTray();
+    }
+
+    public void HideFromTray()
+    {
+        // Do not hide the owner of a visible dialog, or strand the dialog behind a hidden window.
+        if (OwnedWindows.LastOrDefault(window => window.IsVisible) is { } dialog) { dialog.Activate(); return; }
+        if (IsVisible) HideToTray();
     }
 
     // In-app update installation moved to MainWindow.EasyUpdates.cs (0.8.3).

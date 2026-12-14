@@ -240,11 +240,16 @@ internal sealed class SetupWindow : Window
         }
     }
 
-    private static bool Launch(string folder)
+    private static bool Launch(string folder, bool showAfterSetup = false)
     {
         var exe = Path.Combine(folder, Installation.ExeName);
         if (!File.Exists(exe)) return false;
-        try { Process.Start(new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = folder })?.Dispose(); return true; }
+        try
+        {
+            var start = new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = folder };
+            if (showAfterSetup) start.ArgumentList.Add("--show-after-setup");
+            Process.Start(start)?.Dispose(); return true;
+        }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException) { return false; }
     }
 
@@ -257,7 +262,7 @@ internal sealed class SetupWindow : Window
         string target;
         try { target = Path.TrimEndingDirectorySeparator(Path.GetFullPath((folder.Text ?? "").Trim())); }
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException) { return; }
-        if (Launch(target)) doneText.Text += "\n\nThe LootDrop that was already installed has been reopened.";
+        if (Launch(target, showAfterSetup: true)) doneText.Text += "\n\nThe LootDrop that was already installed has been reopened.";
     }
 
     /// <summary>Last resort for an error nothing else caught: end on the Done page with the reason instead of crashing.</summary>
@@ -345,12 +350,13 @@ internal sealed class SetupWindow : Window
             Log("Adding shortcuts and the Installed apps entry…");
             long bytes = Directory.EnumerateFiles(target, "*", SearchOption.AllDirectories).Sum(f => new FileInfo(f).Length);
             install.Register(target, bytes, SetupVersion);
+            var registeredTrayMode = install.StartupTrayMode();
             if (!Silent || !updating)
             {
                 install.CreateShortcuts(target, startMenu.IsChecked == true, desktop.IsChecked == true);
-                install.SetStartWithWindows(target, startup.IsChecked == true);
+                install.SetStartWithWindows(target, startup.IsChecked == true, registeredTrayMode ?? false);
             }
-            else if (install.StartsWithWindows()) install.SetStartWithWindows(target, true); // keep it, pointing at this copy
+            else if (registeredTrayMode is { } inTray) install.SetStartWithWindows(target, true, inTray); // keep it, pointing at this copy
             bar.Value = 100;
             Log("LootDrop " + VersionText + " is installed.");
 #if SETUP_TESTS
@@ -402,7 +408,7 @@ internal sealed class SetupWindow : Window
         }
         Go(Page.Installing);
         await InstallAsync();
-        if (installed && options.Relaunch) Launch(installedFolder);
+        if (installed && options.Relaunch) Launch(installedFolder, showAfterSetup: true);
         if (ExitCode == Installation.ExitSuccess || !options.Relaunch) { Close(); return; }
         if (!installed) ReopenPrevious();
     }
@@ -523,7 +529,7 @@ internal sealed class SetupWindow : Window
             Expect(File.Exists(install.StartMenuShortcut) && Shortcut.TargetOf(install.StartMenuShortcut) is { } link && link.Equals(exe, StringComparison.OrdinalIgnoreCase), "Start menu shortcut is missing or wrong");
             Expect(!File.Exists(install.DesktopShortcut), "A desktop shortcut was added although the old install had none");
             using (var run = Registry.CurrentUser.OpenSubKey(install.RunKey))
-                Expect(run?.GetValue(Installation.RunValueName) as string == install.RunCommand(folderPath), "Start with Windows was not set");
+                Expect(run?.GetValue(Installation.RunValueName) as string == install.RunCommand(folderPath, inTray: false), "Start with Windows was not set to open normally");
             install.Uninstall(folderPath, Path.Combine(uiTestFolder!, "trash"));
             Expect(!Directory.Exists(folderPath), "Uninstall left the install folder");
             Expect(install.ExistingFolder() == null && Registry.CurrentUser.OpenSubKey(install.UninstallKey) == null, "Uninstall left the Installed apps entry");

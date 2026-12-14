@@ -100,6 +100,7 @@ internal static class ThemeChecks
         var restored = new MainWindow(new LocalLibraryService(folder), enableBackgroundWork: false);
         check(restored.Resources["AppBackgroundBrush"] is SolidColorBrush restoredBrush && restoredBrush.Color == Color.Parse(ThemeCatalog.Presets["Mint Sorbet"].Background), "Custom palette survives a fresh window load");
         restored.AllowExit(); restored.Close();
+        FeatureChecks080.RunTrayWindow(check, Path.Combine(temporaryRoot, "tray-window"));
         ThemeExpansionChecks.Run(check, temporaryRoot, screenshots);
         InterfaceChecks.RunWindow(check, temporaryRoot, screenshots);
         DesktopDockChecks.RunWindow(check, temporaryRoot, screenshots);

@@ -1,12 +1,13 @@
 name: Build and check
 
 # Compile check for pull requests and main: locked restore (with the NuGet vulnerability audit), Release builds of LootDrop and
-# LootDrop Setup (shipped and test build), the regression checks and the release announcer tests. Nothing is published or uploaded.
+# LootDrop Setup, the regression checks and release announcer tests. Version tags also build unsigned staging artifacts.
 
 on:
   pull_request:
   push:
     branches: [main]
+    tags: ['v*']
 
 permissions:
   contents: read
@@ -62,3 +63,24 @@ jobs:
       - name: Test release announcer
         shell: pwsh
         run: node --test .github/scripts/announce-release.test.mjs
+
+      - name: Build unsigned release staging files
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: |
+          $version = ([xml](Get-Content LootDrop.csproj -Raw)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+          if ("v$version" -cne $env:GITHUB_REF_NAME) { throw 'Git tag and project version do not match.' }
+          ./Build-Tester-Releases.ps1
+          $release = @(Get-ChildItem dist -Directory | ForEach-Object { Join-Path $_.FullName 'release' } | Where-Object { Test-Path $_ -PathType Container })
+          if ($release.Count -ne 1) { throw 'Expected exactly one staged release directory.' }
+          "release_path=$($release[0])" >> $env:GITHUB_ENV
+
+      - name: Upload unsigned staging files
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: lootdrop-release-staging
+          path: ${{ env.release_path }}
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0

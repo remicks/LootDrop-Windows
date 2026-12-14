@@ -76,7 +76,7 @@ internal static class FeatureChecks080
         check(TrayStatus.For(false,0,none,true)==TrayLook.Paused && TrayStatus.For(false,0,new[]{"Epic Games"},true)==TrayLook.FeedProblem && TrayStatus.Tip(false,0,none,true)=="LootDrop • Auto-refresh paused","A pause shows in the tray without hiding a feed problem");
         check(MainWindow.InstallerArguments.SequenceEqual(new[]{"--silent","--relaunch"}),"In-app installs use fixed setup switches that reopen LootDrop afterwards");
         var setup=File.ReadAllText(Path.Combine(FindRepo(),"Setup","SetupWindow.cs"));
-        check(setup.Contains("if (installed && options.Relaunch) Launch(installedFolder);") && setup.Contains("if (!installed) ReopenPrevious();"),"Setup reopens LootDrop only when asked with --relaunch: the new version after an install, the copy that's still there after a failed update");
+        check(setup.Contains("if (installed && options.Relaunch) Launch(installedFolder, showAfterSetup: true);") && setup.Contains("if (!installed) ReopenPrevious();"),"Setup reopens LootDrop only when asked with --relaunch: the new version after an install, the copy that's still there after a failed update");
         var build=File.ReadAllText(Path.Combine(FindRepo(),"Build-Tester-Releases.ps1"));
         check(build.Contains("'LootDrop-Data/README.txt'") && build.IndexOf("LootDrop-Data",StringComparison.Ordinal)>build.IndexOf("CreateFromDirectory",StringComparison.Ordinal),"Only the portable ZIP gets the LootDrop-Data folder");
 
@@ -92,6 +92,67 @@ internal static class FeatureChecks080
         var dir=new DirectoryInfo(AppContext.BaseDirectory);
         while(dir!=null && !File.Exists(Path.Combine(dir.FullName,"LootDrop.csproj"))) dir=dir.Parent;
         return dir?.FullName ?? throw new DirectoryNotFoundException("Repository root not found.");
+    }
+
+    public static void RunTrayWindow(Action<bool, string> check, string root)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            const string exe = @"C:\Test Data\LootDrop.exe";
+            var visible = Installation.StartupCommand(exe, false);
+            var hidden = Installation.StartupCommand(exe, true);
+            check(visible == $"\"{exe}\"" && hidden == visible + " --tray", "Startup mode controls only the fixed --tray argument");
+            check(Installation.RegisteredTrayMode(visible, exe) == false && Installation.RegisteredTrayMode(hidden, exe) == true &&
+                Installation.RegisteredTrayMode(null, exe) == null && Installation.RegisteredTrayMode(hidden, @"C:\Other\LootDrop.exe") == null,
+                "Recognizes both per-user launch modes without confusing a different install for this one");
+            check(Installation.StartupCommand(@"C:\dotnet.exe", false, @"C:\Test Data\LootDrop.dll") == "\"C:\\dotnet.exe\" \"C:\\Test Data\\LootDrop.dll\"", "Hosted launch still quotes its assembly when opening visibly");
+        }
+        var library = new LocalLibraryService(root);
+        check(SingleInstance.ShouldShowExisting(Array.Empty<string>()) && !SingleInstance.ShouldShowExisting(new[] { "--TrAy" }) &&
+            SingleInstance.ShouldShowExisting(new[] { "--after-update", "123" }) &&
+            !SingleInstance.ShouldShowExisting(new[] { "--after-update", "123", "--tray" }),
+            "Only an explicit tray launch leaves an already-running copy alone, including after the update wait");
+        library.Save(new LibraryState { StartWithWindows = false, StartInTray = false });
+        var manual = new MainWindow(library, false, launchArguments: new[] { "--tray" });
+        manual.Show(); Dispatcher.UIThread.RunJobs();
+        check(!manual.IsVisible, "A fresh manual --tray launch hides the window even with both startup options off");
+        manual.RestoreFromTray(); Dispatcher.UIThread.RunJobs();
+        check(manual.IsVisible, "The manually tray-started window can be opened normally");
+        manual.AllowExit(); manual.Close(); Dispatcher.UIThread.RunJobs();
+        library.Save(new LibraryState());
+        var window = new MainWindow(library, false, launchArguments: Array.Empty<string>());
+        window.Show(); Dispatcher.UIThread.RunJobs();
+        check(window.IsVisible, "An ordinary launch opens the app");
+        window.ToggleFromTray(); check(!window.IsVisible, "One tray click hides a visible window without requiring focus");
+        window.ToggleFromTray(); check(window.IsVisible, "One tray click opens a hidden window");
+        var dialog = new Window();
+        _ = dialog.ShowDialog(window); Dispatcher.UIThread.RunJobs();
+        window.HideFromTray(); check(window.IsVisible && dialog.IsVisible, "Tray Hide does not hide a window with an open dialog");
+        dialog.Close(); Dispatcher.UIThread.RunJobs();
+        window.HideFromTray(); check(!window.IsVisible, "Explicit tray Hide hides the window");
+        window.OpenSettingsFromTray(); Dispatcher.UIThread.RunJobs();
+        check(window.IsVisible, "Tray Settings reopens the window");
+        var enabled = window.FindControl<CheckBox>("StartWithWindowsCheck")!;
+        var inTray = window.FindControl<CheckBox>("StartInTrayCheck")!;
+        check(enabled.IsChecked == false && inTray.IsChecked == false, "Startup and starting hidden both default to off");
+        inTray.IsChecked = true; Dispatcher.UIThread.RunJobs();
+        check(library.Load().StartInTray && !library.Load().StartWithWindows, "Selecting tray mode persists without opting in to Windows startup");
+        window.AllowExit(); window.Close(); Dispatcher.UIThread.RunJobs();
+        var fresh = new MainWindow(library, false, launchArguments: Array.Empty<string>());
+        fresh.Show(); Dispatcher.UIThread.RunJobs();
+        check(!fresh.IsVisible, "A fresh ordinary launch follows the saved tray preference while Windows startup is off");
+        fresh.RestoreFromTray(); Dispatcher.UIThread.RunJobs();
+        fresh.FindControl<CheckBox>("StartWithWindowsCheck")!.IsChecked = true; Dispatcher.UIThread.RunJobs();
+        check(library.Load().StartWithWindows && library.Load().StartInTray, "Enabling startup keeps the independently selected tray mode");
+        fresh.AllowExit(); fresh.Close(); Dispatcher.UIThread.RunJobs();
+        var visibleRestart = new MainWindow(library, false, launchArguments: new[] { "--after-update", "123" });
+        visibleRestart.Show(); Dispatcher.UIThread.RunJobs();
+        check(visibleRestart.IsVisible, "A visible portable update restart retains its window despite a stored tray preference");
+        visibleRestart.AllowExit(); visibleRestart.Close(); Dispatcher.UIThread.RunJobs();
+        var setupRestart = new MainWindow(library, false, launchArguments: new[] { "--show-after-setup" });
+        setupRestart.Show(); Dispatcher.UIThread.RunJobs();
+        check(setupRestart.IsVisible, "An installed update reopens the status window despite a stored tray preference");
+        setupRestart.AllowExit(); setupRestart.Close(); Dispatcher.UIThread.RunJobs();
     }
 
     public static void RunWindow(Action<bool,string> check,string root,bool screenshots)

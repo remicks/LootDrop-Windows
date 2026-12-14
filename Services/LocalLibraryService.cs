@@ -150,6 +150,7 @@ public sealed class LibraryState
     public bool MinimizeToTray { get; set; } = true;
     public bool CloseToTray { get; set; } = false;
     public bool StartWithWindows { get; set; } = false;
+    public bool StartInTray { get; set; }
     public List<string> SelectedStores { get; set; } = new();
     public string AppFontKey { get; set; } = "outfit";
     public string AppIconKey { get; set; } = "theme";

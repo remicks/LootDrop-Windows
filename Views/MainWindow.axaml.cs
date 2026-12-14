@@ -49,10 +49,12 @@ public partial class MainWindow : Window
     private bool minimizeToTray = true;
     private bool closeToTray;
     private bool startWithWindows;
+    private bool startInTray;
+    private bool registeredStartupTray;
+    private bool changingTrayPreferences;
     private bool allowExit;
     private bool trayLaunchHandled;
-    private readonly bool launchHidden = Environment.GetCommandLineArgs()
-        .Any(a => a.Equals("--tray", StringComparison.OrdinalIgnoreCase));
+    private bool launchHidden;
     private readonly HashSet<string> selectedStores = new(StringComparer.OrdinalIgnoreCase);
     private bool ctrlHeldForStore;
     private string themeName = "Purple";
@@ -75,9 +77,12 @@ public partial class MainWindow : Window
     public MainWindow() : this(new LocalLibraryService(), enableBackgroundWork: true) { }
 
     // An isolated store and disabled background work allow safe headless UI validation.
-    public MainWindow(LocalLibraryService library, bool enableBackgroundWork, IReadOnlyList<FeedProvider>? providers = null, UpdateService? updateService = null)
+    public MainWindow(LocalLibraryService library, bool enableBackgroundWork, IReadOnlyList<FeedProvider>? providers = null, UpdateService? updateService = null,
+        IEnumerable<string>? launchArguments = null)
     {
         _library = library; _backgroundWork = enableBackgroundWork; _hadSavedLibrary = library.HasSavedLibrary;
+        var args = (launchArguments ?? Environment.GetCommandLineArgs().Skip(1)).ToArray();
+        launchHidden = SingleInstance.WantsTray(args);
         _cache = new FeedCacheService(library.DataDirectory);
         _providers = providers ?? new FeedProvider[]
         {
@@ -145,6 +150,11 @@ public partial class MainWindow : Window
             if (args.Property == Avalonia.Controls.Primitives.ToggleButton.IsCheckedProperty)
                 TrayPreferences_Changed();
         };
+        StartInTrayCheck.PropertyChanged += (_, args) =>
+        {
+            if (args.Property == Avalonia.Controls.Primitives.ToggleButton.IsCheckedProperty)
+                TrayPreferences_Changed();
+        };
         PropertyChanged += (_, args) =>
         {
             if (args.Property == WindowStateProperty && WindowState == WindowState.Minimized && MinimizeGoesToTray)
@@ -197,7 +207,15 @@ public partial class MainWindow : Window
             RememberFiltersCheck.IsChecked = rememberFiltersOnLaunch;
             minimizeToTray = state.MinimizeToTray;
             closeToTray = state.CloseToTray;
-            startWithWindows = enableBackgroundWork && WindowsStartupService.IsEnabled();
+            bool? startupInTray = enableBackgroundWork ? WindowsStartupService.GetRegisteredTrayMode() : null;
+            startWithWindows = startupInTray.HasValue;
+            registeredStartupTray = startupInTray == true;
+            startInTray = state.StartInTray;
+            // The updater carries its intended window state explicitly; the preference applies to ordinary launches.
+            if (PortableUpdater.AfterUpdateProcess(args) == null && !args.Contains("--show-after-setup", StringComparer.OrdinalIgnoreCase))
+                launchHidden |= startInTray;
+            StartInTrayCheck.IsChecked = startInTray;
+            UpdateStartupStatus();
             MinimizeToTrayCheck.IsChecked = minimizeToTray;
             CloseToTrayCheck.IsChecked = closeToTray;
             StartWithWindowsCheck.IsChecked = startWithWindows;
@@ -278,6 +296,7 @@ public partial class MainWindow : Window
                 MinimizeToTray = minimizeToTray,
                 CloseToTray = closeToTray,
                 StartWithWindows = startWithWindows,
+                StartInTray = startInTray,
                 SelectedStore = selectedStores.Count == 1 ? selectedStores.First() : "All",
                 SelectedStores = selectedStores.OrderBy(x => x).ToList(),
                 ThemeName = themeName, AppIconKey = preferredIcon, AppFontKey = _fontKey,
@@ -771,31 +790,39 @@ public partial class MainWindow : Window
 
     private void TrayPreferences_Changed()
     {
-        if (!_isReady) return;
+        if (!_isReady || changingTrayPreferences) return;
         var newMinimizeToTray = MinimizeToTrayCheck.IsChecked == true;
         var newCloseToTray = CloseToTrayCheck.IsChecked == true;
         var newStartWithWindows = StartWithWindowsCheck.IsChecked == true;
+        var newStartInTray = StartInTrayCheck.IsChecked == true;
 
-        if (startWithWindows != newStartWithWindows)
+        if (startWithWindows != newStartWithWindows || startInTray != newStartInTray)
         {
             try
             {
-                WindowsStartupService.SetEnabled(newStartWithWindows);
+                if (_backgroundWork && (newStartWithWindows || startWithWindows))
+                    WindowsStartupService.SetEnabled(newStartWithWindows, newStartInTray);
                 startWithWindows = newStartWithWindows;
-                StartupStatusText.Text = startWithWindows
-                    ? "Enabled: LootDrop will launch hidden in the tray when you sign in."
-                    : "Disabled: LootDrop will not start automatically with Windows.";
+                registeredStartupTray = newStartWithWindows && newStartInTray;
+                startInTray = newStartInTray;
+                UpdateStartupStatus();
             }
             catch (Exception ex)
             {
                 StartupStatusText.Text = $"Windows startup setting could not be changed: {ex.Message}";
-                StartWithWindowsCheck.IsChecked = startWithWindows;
+                changingTrayPreferences = true;
+                try { StartWithWindowsCheck.IsChecked = startWithWindows; StartInTrayCheck.IsChecked = startInTray; }
+                finally { changingTrayPreferences = false; }
             }
         }
         minimizeToTray = newMinimizeToTray;
         closeToTray = newCloseToTray;
         SaveLibrary();
     }
+
+    private void UpdateStartupStatus() => StartupStatusText.Text = !startWithWindows
+        ? "Off: LootDrop will not start automatically with Windows."
+        : registeredStartupTray || startInTray ? "LootDrop will start in the tray when you sign in." : "LootDrop will open when you sign in.";
 
     private void HideToTray()
     {

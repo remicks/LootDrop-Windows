@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
@@ -6,8 +8,8 @@ using System.Threading;
 namespace LootDrop.Services;
 
 /// <summary>
-/// Keeps one LootDrop per data folder in this Windows session. A second launch asks the first to show
-/// itself and exits, so two copies never write the same collection file.
+/// Keeps one LootDrop per data folder in this Windows session. A visible second launch shows the existing app;
+/// a tray-only launch leaves it alone. Two copies never write the same collection file.
 /// </summary>
 public sealed class SingleInstance : IDisposable
 {
@@ -16,6 +18,10 @@ public sealed class SingleInstance : IDisposable
     private RegisteredWaitHandle? _registration;
 
     private SingleInstance(Mutex mutex, EventWaitHandle showRequest) { _mutex = mutex; _showRequest = showRequest; }
+
+    public static bool WantsTray(IEnumerable<string> args) =>
+        args.Any(arg => arg.Equals("--tray", StringComparison.OrdinalIgnoreCase));
+    public static bool ShouldShowExisting(IEnumerable<string> args) => !WantsTray(args);
 
     /// <summary>Session-local object names derived from the data folder, never containing the path itself.</summary>
     public static string BaseName(string dataRoot)
