@@ -17,6 +17,14 @@ void Throws(Action action, string name)
     try { action(); } catch (Exception ex) when (ex is IOException or InvalidDataException) { Check(true, name); return; }
     throw new Exception("FAILED: " + name);
 }
+if (args.Contains("--suite-layout"))
+{
+    if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
+    UpdateChecks.RunStableTransition(Check);
+    SuiteLayoutChecks.Run(Check, Path.Combine(AppContext.BaseDirectory, "suite-layout-" + Guid.NewGuid().ToString("N")));
+    Console.WriteLine($"Completed {checks} per-user layout and ShellLink checks without registry writes.");
+    return;
+}
 if (args.Contains("--shared-ui"))
 {
     var scratch = Path.Combine(AppContext.BaseDirectory, "shared-ui-fixtures-" + Guid.NewGuid().ToString("N"));
@@ -136,6 +144,7 @@ FeatureChecks082.RunCore(Check, temp);
 FeatureChecks083.RunCore(Check, temp);
 await UpdateChecks.RunCore(Check, temp);
 InstallerChecks.RunCore(Check, temp);
+if (OperatingSystem.IsWindows()) SuiteLayoutChecks.Run(Check, Path.Combine(temp, "suite-layout"));
 ThemeChecks.Run(Check, temp, args.Contains("--theme-screenshots"));
 // All fixtures are under this harness's own build directory; no real app data is used.
 Console.WriteLine($"Completed {checks} security regression checks. No app launched, real links fetched, or startup registry changed.");

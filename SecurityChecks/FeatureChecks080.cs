@@ -20,7 +20,7 @@ internal static class FeatureChecks080
         var resolved=AppPaths.Resolve(portable);
         check(resolved.Portable && resolved.Root==Path.Combine(Path.GetFullPath(portable),AppPaths.PortableFolderName) && !Directory.EnumerateFiles(resolved.Root).Any(),"A writable LootDrop-Data folder switches on portable data and the write test leaves nothing behind");
         var local=Path.Combine(root,"fake-localappdata");
-        check(AppPaths.IsInstalledCopy(Path.Combine(local,"Programs","LootDrop")+"\\",local) && !AppPaths.IsInstalledCopy(portable,local),"Only the per-user Programs\\LootDrop folder counts as the installed copy");
+        check(AppPaths.IsInstalledCopy(Path.Combine(local,"Programs","LootDrop")+"\\",local) && AppPaths.IsInstalledCopy(Path.Combine(local,"Degenerate Apps","LootDrop"),local) && !AppPaths.IsInstalledCopy(portable,local),"Legacy and current per-user defaults count as installed; portable remains separate");
 
         var source=Path.Combine(root,"migrate-source"); var target=Path.Combine(root,"migrate-target");
         Directory.CreateDirectory(Path.Combine(source,"Backgrounds")); Directory.CreateDirectory(target);

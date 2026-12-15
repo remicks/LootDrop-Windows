@@ -22,8 +22,23 @@ internal static class UpdateChecks
     }
     private static byte[] Json(params object[] releases)=>JsonSerializer.SerializeToUtf8Bytes(releases);
     private static UpdateRelease Parse(object release)=>UpdateService.SelectRelease(Json(release),true)!;
+    public static void RunStableTransition(Action<bool, string> check)
+    {
+        var releases = Json(Release("v0.8.9", pre: true), Release("v1.0.0", draft: true),
+            Release("v1.0.0", pre: false), Release("v0.8.8", pre: true));
+        foreach (var includeTester in new[] { false, true })
+        {
+            var stable = UpdateService.SelectRelease(releases, includeTester);
+            check(stable is { Prerelease: false, Signed: true } && stable.Tag == "v1.0.0" &&
+                  UpdateService.IsNewer(stable, new Version(0,8,9)) &&
+                  stable.Assets.Single().Name == "LootDrop-v2-1.0.0-Setup.exe",
+                $"Stable v1.0.0 offers a compatible signed setup from v0.8.9 whether tester releases are included: {includeTester}");
+        }
+    }
+
     public static async Task RunCore(Action<bool,string> check,string root)
     {
+        RunStableTransition(check);
         check(UpdateService.SelectRelease(Json(),false)==null,"No release produces no available update");
         check(UpdateService.SelectRelease(Json(Release(pre:true)),false)==null,"Tester prereleases are excluded without opt-in");
         check(UpdateService.SelectRelease(Json(Release(pre:true)),true)!.Prerelease,"Tester prereleases require explicit opt-in");

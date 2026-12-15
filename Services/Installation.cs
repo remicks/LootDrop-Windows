@@ -13,6 +13,11 @@ using Microsoft.Win32;
 
 namespace LootDrop.Services;
 
+public static class InstallLayout
+{
+    public const string SuiteFolderName = "Degenerate Apps";
+}
+
 /// <summary>
 /// Per-user installation used by LootDrop Setup and by "LootDrop.exe --uninstall" (ported from RustyLlama's):
 /// program files, shortcuts, start with Windows and the Windows "Installed apps" entry. No administrator rights.
@@ -37,7 +42,11 @@ public sealed class Installation
     /// <summary>Exit codes of setup and of --uninstall. 1602 follows MSI: the user cancelled and nothing changed.</summary>
     public const int ExitSuccess = 0, ExitCancelled = 1602, ExitFailed = 1603, ExitNotInstalled = 1605;
 
-    public static string DefaultFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "LootDrop");
+    public const string SuiteFolderName = InstallLayout.SuiteFolderName;
+    public static string DefaultFolder => DefaultFolderFor(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
+    public static string DefaultFolderFor(string localAppData) => Path.Combine(localAppData, SuiteFolderName, ProductName);
+    public static string ResolveSetupFolder(string? requested, string? existing, string localAppData) =>
+        requested ?? existing ?? DefaultFolderFor(localAppData);
     public string UninstallKey { get; init; } = UninstallRoot + @"\" + KeyName;
     public string InnoUninstallKey { get; init; } = UninstallRoot + @"\" + InnoAppId + "_is1";
     public const string DefaultRunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
@@ -45,7 +54,8 @@ public sealed class Installation
     public const string RunValueName = "LootDrop";
     public string StartMenuFolder { get; init; } = Environment.GetFolderPath(Environment.SpecialFolder.Programs);
     public string DesktopFolder { get; init; } = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
-    public string StartMenuShortcut => Path.Combine(StartMenuFolder, "LootDrop.lnk");
+    public string StartMenuShortcut => Path.Combine(StartMenuFolder, SuiteFolderName, "LootDrop.lnk");
+    public string LegacyStartMenuShortcut => Path.Combine(StartMenuFolder, "LootDrop.lnk");
     public string DesktopShortcut => Path.Combine(DesktopFolder, "LootDrop.lnk");
 
     /// <summary>Folder of an existing per-user install: setup's own entry first, then an old Inno Setup entry.</summary>
@@ -78,12 +88,13 @@ public sealed class Installation
         string full;
         try { full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)); }
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException) { return false; }
+        if (Path.GetFileName(full).Equals(SuiteFolderName, StringComparison.OrdinalIgnoreCase)) return false;
         if (full.IndexOfAny(Path.GetInvalidPathChars()) >= 0 || full.Contains('*') || full.Contains('?')) return false;
         var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         string[] forbidden = [Path.GetPathRoot(full) ?? "", Environment.GetFolderPath(Environment.SpecialFolder.Windows), Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
             localAppData, Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
             Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
-            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), Path.Combine(localAppData, "Programs"), Path.Combine(localAppData, "Temp"),
+            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), Path.Combine(localAppData, "Programs"), Path.Combine(localAppData, SuiteFolderName), Path.Combine(localAppData, "Temp"),
             // The collection lives here; installing into it would mix program files with user data.
             Path.Combine(localAppData, "LootDrop")];
         return !forbidden.Any(f => f.Length > 0 && string.Equals(Path.TrimEndingDirectorySeparator(f), full, StringComparison.OrdinalIgnoreCase));
@@ -188,7 +199,7 @@ public sealed class Installation
         if (!IsSafeTarget(folder)) throw new InvalidOperationException("Choose a dedicated folder for LootDrop, not " + folder + ".");
         folder = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
         if (!IsEmptyOrExistingInstall(folder)) throw new InvalidOperationException("That folder already has other files in it. Choose an empty folder or an existing LootDrop folder.");
-        if (Directory.Exists(folder) && new DirectoryInfo(folder).Attributes.HasFlag(FileAttributes.ReparsePoint)) throw new InvalidOperationException("Linked install folders are not supported.");
+        if (!CheckPlainPath(folder)) throw new InvalidOperationException("Linked install folders are not supported.");
         var staged = ExtractPayload(zipPath, workFolder, expected);
         try
         {
@@ -202,6 +213,7 @@ public sealed class Installation
                 foreach (var relative in files)
                 {
                     var target = Path.Combine(folder, relative);
+                    if (!CheckPlainPath(target)) throw new InvalidOperationException("Linked program paths are not supported.");
                     Directory.CreateDirectory(Path.GetDirectoryName(target)!);
                     if (File.Exists(target))
                     {
@@ -230,7 +242,7 @@ public sealed class Installation
 
     private static void RemoveOldBackups(string folder)
     {
-        foreach (var old in Directory.EnumerateDirectories(folder, BackupPrefix + "*"))
+        foreach (var old in Directory.EnumerateDirectories(folder, BackupPrefix + "*").Where(CheckPlainPath))
             try { Directory.Delete(old, true); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 
@@ -289,18 +301,85 @@ public sealed class Installation
         if (enabled) key.SetValue(RunValueName, RunCommand(folder, inTray)); else key.DeleteValue(RunValueName, false);
     }
 
+    public bool HasStartMenuShortcut(string folder) =>
+        IsOwnedShortcut(StartMenuShortcut, folder) || IsOwnedShortcut(LegacyStartMenuShortcut, folder);
+
+    public bool HasDesktopShortcut(string folder) => IsOwnedShortcut(DesktopShortcut, folder);
+
+    public void MigrateStartMenuShortcut(string folder)
+    {
+        if (IsOwnedShortcut(LegacyStartMenuShortcut, folder) && EnsureShortcut(StartMenuShortcut, folder))
+            DeleteOwnedShortcut(LegacyStartMenuShortcut, folder);
+    }
+
     public void CreateShortcuts(string folder, bool startMenu, bool desktop)
     {
-        var exe = Path.Combine(folder, ExeName);
-        foreach (var (link, wanted) in new[] { (StartMenuShortcut, startMenu), (DesktopShortcut, desktop) })
+        if (startMenu)
         {
-            if (wanted) Shortcut.Create(link, exe, folder, "Your free game radar");
-            else if (File.Exists(link) && PointsInto(link, folder)) File.Delete(link);
+            if (EnsureShortcut(StartMenuShortcut, folder)) DeleteOwnedShortcut(LegacyStartMenuShortcut, folder);
+        }
+        else
+        {
+            DeleteOwnedShortcut(StartMenuShortcut, folder);
+            DeleteOwnedShortcut(LegacyStartMenuShortcut, folder);
+        }
+        if (desktop) EnsureShortcut(DesktopShortcut, folder);
+        else DeleteOwnedShortcut(DesktopShortcut, folder);
+    }
+
+    private static bool IsOwnedShortcut(string path, string folder)
+    {
+        try
+        {
+            if (!CheckPlainPath(path) || !File.Exists(path)) return false;
+            return Shortcut.Read(path) is { Target: { } target, Arguments: "" } && Path.IsPathFullyQualified(target) &&
+                SameFolder(target, Path.Combine(folder, ExeName));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or System.Security.SecurityException)
+        { return false; }
+    }
+
+    private static bool CheckPlainPath(string path)
+    {
+        var ancestors = new Stack<string>();
+        for (string? item = path; item != null; item = Path.GetDirectoryName(item)) ancestors.Push(item);
+        foreach (var item in ancestors)
+        {
+            try
+            {
+                if (File.GetAttributes(item).HasFlag(FileAttributes.ReparsePoint)) return false;
+            }
+            catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException) { }
+        }
+        return true;
+    }
+
+    private static bool EnsureShortcut(string path, string folder)
+    {
+        if (!CheckPlainPath(path)) return false;
+        if (File.Exists(path) || Directory.Exists(path)) return IsOwnedShortcut(path, folder);
+        var parent = Path.GetDirectoryName(path)!;
+        Directory.CreateDirectory(parent);
+        if (!CheckPlainPath(path)) return false;
+        var staging = Path.Combine(parent, $".lootdrop-link-{Guid.NewGuid():N}.lnk");
+        try
+        {
+            Shortcut.Create(staging, Path.Combine(folder, ExeName), folder, "Your free game radar");
+            if (!IsOwnedShortcut(staging, folder) || !CheckPlainPath(path)) return false;
+            try { File.Move(staging, path, overwrite: false); }
+            catch (IOException) when (File.Exists(path) || Directory.Exists(path)) { return IsOwnedShortcut(path, folder); }
+            return IsOwnedShortcut(path, folder);
+        }
+        finally
+        {
+            if (CheckPlainPath(staging) && File.Exists(staging)) File.Delete(staging);
         }
     }
-    private static bool PointsInto(string link, string folder) =>
-        Shortcut.TargetOf(link) is { } target && target.StartsWith(Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
 
+    private static void DeleteOwnedShortcut(string path, string folder)
+    {
+        if (IsOwnedShortcut(path, folder)) File.Delete(path);
+    }
     /// <summary>
     /// Removes the program files of the install in <paramref name="folder"/>, then its shortcuts, startup entry and registration.
     /// Only files setup put there are removed (its program-file list, update backups and old Inno uninstaller files); anything else is kept,
@@ -310,18 +389,19 @@ public sealed class Installation
     public void Uninstall(string folder, string trash)
     {
         folder = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
-        if (!IsSafeTarget(folder) || !File.Exists(Path.Combine(folder, ExeName))) throw new InvalidOperationException("This does not look like a LootDrop install folder: " + folder);
+        if (!IsSafeTarget(folder) || !CheckPlainPath(Path.Combine(folder, ExeName)) || !File.Exists(Path.Combine(folder, ExeName))) throw new InvalidOperationException("This does not look like a LootDrop install folder: " + folder);
         var root = folder + Path.DirectorySeparatorChar;
         var exe = Path.Combine(folder, ExeName);
         var listed = (ReadProgramFiles(folder) ?? []).Select(SafeRelative).OfType<string>().Select(r => Path.GetFullPath(Path.Combine(root, r)))
             .Where(f => f.StartsWith(root, StringComparison.OrdinalIgnoreCase));
+        var plainTree = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint, IgnoreInaccessible = false };
         var extras = new[] { ManifestName, "LootDrop.exe.previous" }.Select(n => Path.Combine(folder, n))
             .Concat(Directory.EnumerateFiles(folder, "unins*").Where(f => InnoUninstallerFile.IsMatch(Path.GetFileName(f))))
-            .Concat(Directory.EnumerateDirectories(folder, BackupPrefix + "*").SelectMany(d => Directory.EnumerateFiles(d, "*", SearchOption.AllDirectories)));
+            .Concat(Directory.EnumerateDirectories(folder, BackupPrefix + "*").Where(CheckPlainPath).SelectMany(d => Directory.EnumerateFiles(d, "*", plainTree)));
         var files = listed.Concat(extras).Append(exe).Distinct(StringComparer.OrdinalIgnoreCase)
             .OrderBy(f => f.Equals(exe, StringComparison.OrdinalIgnoreCase)).ToList();
         // Files first: if this fails, the Installed apps entry stays so the user can try again.
-        foreach (var file in files.Where(File.Exists))
+        foreach (var file in files.Where(f => CheckPlainPath(f) && File.Exists(f)))
         {
             try { File.Delete(file); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -331,11 +411,11 @@ public sealed class Installation
                 File.Move(file, target, true);
             }
         }
-        foreach (var dir in Directory.EnumerateDirectories(folder, "*", SearchOption.AllDirectories).OrderByDescending(d => d.Length))
+        foreach (var dir in Directory.EnumerateDirectories(folder, "*", plainTree).OrderByDescending(d => d.Length))
             try { if (!Directory.EnumerateFileSystemEntries(dir).Any()) Directory.Delete(dir); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         try { if (!Directory.EnumerateFileSystemEntries(folder).Any()) Directory.Delete(folder); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
-        foreach (var link in new[] { StartMenuShortcut, DesktopShortcut })
-            try { if (File.Exists(link) && PointsInto(link, folder)) File.Delete(link); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        foreach (var link in new[] { StartMenuShortcut, LegacyStartMenuShortcut, DesktopShortcut })
+            try { DeleteOwnedShortcut(link, folder); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         using (var run = Registry.CurrentUser.OpenSubKey(RunKey, true))
             if (run?.GetValue(RunValueName) is string command && command.Contains(root, StringComparison.OrdinalIgnoreCase)) run.DeleteValue(RunValueName, false);
         if (IsInnoInstall(folder) || RegisteredFolder(InnoUninstallKey) == null) Registry.CurrentUser.DeleteSubKeyTree(InnoUninstallKey, false);
@@ -353,25 +433,30 @@ public static class ReleaseVersion
 [SupportedOSPlatform("windows")]
 public static class Shortcut
 {
-    public static void Create(string path, string target, string workingFolder, string description, int iconIndex = 0)
+    public static void Create(string path, string target, string workingFolder, string description, int iconIndex = 0, string? arguments = null)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var link = (IShellLinkW)new ShellLink();
         try
         {
             link.SetPath(target); link.SetWorkingDirectory(workingFolder); link.SetDescription(description); link.SetIconLocation(target, iconIndex);
+            if (arguments != null) link.SetArguments(arguments);
             ((IPersistFile)link).Save(path, true);
         }
         finally { Marshal.FinalReleaseComObject(link); }
     }
-    public static string? TargetOf(string path)
+    public static string? TargetOf(string path) => Read(path)?.Target;
+
+    internal static (string Target, string Arguments)? Read(string path)
     {
         var link = (IShellLinkW)new ShellLink();
         try
         {
             ((IPersistFile)link).Load(path, 0);
             var buffer = new char[1024]; link.GetPath(buffer, buffer.Length, IntPtr.Zero, 0);
-            var text = new string(buffer).TrimEnd('\0'); return text.Length > 0 ? text : null;
+            var args = new char[32768]; link.GetArguments(args, args.Length);
+            var target = new string(buffer).TrimEnd('\0');
+            return target.Length > 0 ? (target, new string(args).TrimEnd('\0')) : null;
         }
         catch (COMException) { return null; }
         finally { Marshal.FinalReleaseComObject(link); }

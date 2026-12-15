@@ -126,7 +126,7 @@ Only one LootDrop runs for each data folder. Opening it again, from a shortcut o
 ## First-run setup and portable copies
 
 A new LootDrop opens a three-step setup: theme and font, the platforms and stores you play, then tray, startup, notifications and refresh timing. Nothing is saved until Finish; Later asks again next time. Run it again from Settings > General.
-The portable ZIP includes a LootDrop-Data folder. While that folder is next to LootDrop.exe and writable, the portable copy keeps its collection, settings, backups, wallpapers and reports there, so it can run from a USB stick; the status card says Saved with this portable copy. The first time a new portable copy opens on a PC with an installed collection, it offers to copy that collection in. The original is left untouched. Move the LootDrop-Data folder aside to use the normal per-user folder instead. Installed copies always use the per-user folder.
+The portable ZIP includes a LootDrop-Data folder. While that folder is next to LootDrop.exe and writable, the portable copy keeps its collection, settings, backups, wallpapers and reports there, so it can run from a USB stick; the status card says Saved with this portable copy. The first time a new portable copy opens on a PC with an installed collection, it offers to copy that collection in. The original is left untouched. Move the LootDrop-Data folder aside to use the normal per-user folder instead. Installed copies always use the per-user data folder; fresh installations default to %LOCALAPPDATA%\Degenerate Apps\LootDrop. Existing installs are updated in place. Start-menu links appear under Degenerate Apps if selected.
 
 ## Privacy and safe testing
 

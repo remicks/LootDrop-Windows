@@ -95,8 +95,8 @@ internal sealed class SetupWindow : Window
         intro.Foreground = Brush("MutedTextBrush"); bar.Foreground = Brush("AccentBrush"); bar.Background = Brush("InputBrush");
         Styles.Add(new Style(x => x.OfType<Button>().Class("quiet")) { Setters = { new Setter(BackgroundProperty, Brushes.Transparent), new Setter(ForegroundProperty, Brush("MutedTextBrush")) } });
 
-        folder.Text = options.Folder ?? existing ?? (testing ? Path.Combine(uiTestFolder!, "Programs", "LootDrop") : Installation.DefaultFolder);
-        if (existing != null) { startMenu.IsChecked = File.Exists(install.StartMenuShortcut); desktop.IsChecked = File.Exists(install.DesktopShortcut); }
+        folder.Text = Installation.ResolveSetupFolder(options.Folder, existing, testing ? uiTestFolder! : Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
+        if (existing != null) { startMenu.IsChecked = install.HasStartMenuShortcut(existing); desktop.IsChecked = install.HasDesktopShortcut(existing); }
         startup.IsChecked = install.StartsWithWindows();
         pages[Page.Welcome] = Welcome(); pages[Page.Options] = Options(); pages[Page.Installing] = Installing(); pages[Page.Done] = Done();
         foreach (var p in pages.Values) host.Children.Add(p);
@@ -356,7 +356,11 @@ internal sealed class SetupWindow : Window
                 install.CreateShortcuts(target, startMenu.IsChecked == true, desktop.IsChecked == true);
                 install.SetStartWithWindows(target, startup.IsChecked == true, registeredTrayMode ?? false);
             }
-            else if (registeredTrayMode is { } inTray) install.SetStartWithWindows(target, true, inTray); // keep it, pointing at this copy
+            else
+            {
+                install.MigrateStartMenuShortcut(target);
+                if (registeredTrayMode is { } inTray) install.SetStartWithWindows(target, true, inTray);
+            }
             bar.Value = 100;
             Log("LootDrop " + VersionText + " is installed.");
 #if SETUP_TESTS
@@ -478,7 +482,7 @@ internal sealed class SetupWindow : Window
         inno.SetValue("InstallLocation", old + "\\"); inno.SetValue("DisplayVersion", "0.8.3"); inno.SetValue("DisplayName", "LootDrop Version 2 0.8.3");
         inno.SetValue("UninstallString", "\"" + Path.Combine(old, "unins000.exe") + "\"");
         // Inno always made a Start menu shortcut; the desktop one was opt-in.
-        Shortcut.Create(install.StartMenuShortcut, Path.Combine(old, Installation.ExeName), old, "LootDrop");
+        Shortcut.Create(install.LegacyStartMenuShortcut, Path.Combine(old, Installation.ExeName), old, "LootDrop");
         return old;
     }
 
@@ -527,7 +531,7 @@ internal sealed class SetupWindow : Window
             }
             Expect(install.ExistingFolder() is { } found && Installation.SameFolder(found, folderPath), "Setup does not find its own install");
             Expect(File.Exists(install.StartMenuShortcut) && Shortcut.TargetOf(install.StartMenuShortcut) is { } link && link.Equals(exe, StringComparison.OrdinalIgnoreCase), "Start menu shortcut is missing or wrong");
-            Expect(!File.Exists(install.DesktopShortcut), "A desktop shortcut was added although the old install had none");
+            Expect(!File.Exists(install.LegacyStartMenuShortcut) && !File.Exists(install.DesktopShortcut), "Legacy Start link was not migrated or an opt-out desktop link was added");
             using (var run = Registry.CurrentUser.OpenSubKey(install.RunKey))
                 Expect(run?.GetValue(Installation.RunValueName) as string == install.RunCommand(folderPath, inTray: false), "Start with Windows was not set to open normally");
             install.Uninstall(folderPath, Path.Combine(uiTestFolder!, "trash"));
@@ -548,11 +552,29 @@ internal sealed class SetupWindow : Window
             Expect(Installation.ProgramVersion(Path.Combine(old, Installation.ExeName)) == SetupVersion && !Directory.EnumerateFiles(old, "unins*").Any() &&
                 Registry.CurrentUser.OpenSubKey(install.InnoUninstallKey) == null && install.ExistingFolder() is { } quietFound && Installation.SameFolder(quietFound, old),
                 "The quiet update did not take over the Inno install");
-            Expect(File.Exists(install.StartMenuShortcut) && !File.Exists(install.DesktopShortcut) && !install.StartsWithWindows(), "The quiet update changed the user's shortcuts or startup choice");
+            Expect(File.Exists(install.StartMenuShortcut) && !File.Exists(install.LegacyStartMenuShortcut) && !File.Exists(install.DesktopShortcut) && !install.StartsWithWindows(), "The quiet update changed the user's shortcuts or startup choice");
             install.Uninstall(old, Path.Combine(uiTestFolder!, "trash"));
             Expect(!Directory.Exists(old) && install.ExistingFolder() == null, "Uninstall after the quiet update did not clean up");
+            // Exercise the new dedicated leaf without touching real Program Files, per-user data, or sibling app files.
+            var fresh = Installation.ResolveSetupFolder(null, install.ExistingFolder(), uiTestFolder!);
+            var peerFolder = Path.Combine(Path.GetDirectoryName(fresh)!, "PeerApp");
+            var fixtureData = Path.Combine(uiTestFolder!, "LootDrop");
+            Directory.CreateDirectory(peerFolder); Directory.CreateDirectory(fixtureData);
+            var peerMarker = Path.Combine(peerFolder, "keep.txt");
+            var dataMarker = Path.Combine(fixtureData, "library.json");
+            File.WriteAllText(peerMarker, "peer files");
+            File.WriteAllText(dataMarker, "unchanged library fixture");
+            Expect(Path.GetRelativePath(uiTestFolder!, fresh) == Path.Combine("Degenerate Apps", "LootDrop"), "Fresh default is not the dedicated suite leaf");
+            installed = false; installedFolder = ""; ExitCode = Installation.ExitCancelled;
+            folder.Text = fresh; startMenu.IsChecked = true; desktop.IsChecked = false; startup.IsChecked = false;
+            Go(Page.Installing); await InstallAsync();
+            Expect(installed && ExitCode == Installation.ExitSuccess && Installation.SameFolder(installedFolder, fresh), "Fresh dedicated suite install failed");
+            install.Uninstall(fresh, Path.Combine(uiTestFolder!, "trash-fresh"));
+            Expect(!Directory.Exists(fresh) && File.ReadAllText(peerMarker) == "peer files" &&
+                File.ReadAllText(dataMarker) == "unchanged library fixture", "Uninstall changed the shared parent, peer or fixture library");
+
             File.WriteAllText(result, "PASS: LootDrop Setup " + VersionText + ": welcome, options, installing and done pages; takeover of an Inno install; files, shortcuts, " +
-                "start with Windows, Installed apps entry and uninstall; quiet in-app update with the old installer's switches (test registry keys and folders only).");
+                "start with Windows, Installed apps entry and uninstall; quiet in-app update with the old installer's switches, and fresh suite install/uninstall preserving peers and library (test registry keys and folders only).");
             passed = true;
         }
         catch (Exception ex) { File.WriteAllText(result, "FAIL: " + ex); }
