@@ -41,11 +41,12 @@ public static class AppPaths
     }
 
     /// <summary>True when this executable is the per-user installed copy that the Setup package updates.</summary>
-    public static bool IsInstalledCopy(string appDirectory, string localAppData) =>
-        string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(appDirectory)),
-            Path.TrimEndingDirectorySeparator(Path.GetFullPath(Path.Combine(localAppData, "Programs", "LootDrop"))),
-            StringComparison.OrdinalIgnoreCase);
-
+    public static bool IsInstalledCopy(string appDirectory, string localAppData)
+    {
+        var actual = Path.TrimEndingDirectorySeparator(Path.GetFullPath(appDirectory));
+        return actual.Equals(Path.GetFullPath(Path.Combine(localAppData, "Programs", "LootDrop")), StringComparison.OrdinalIgnoreCase) ||
+            actual.Equals(Path.GetFullPath(Path.Combine(localAppData, InstallLayout.SuiteFolderName, "LootDrop")), StringComparison.OrdinalIgnoreCase);
+    }
     /// <summary>True for a copy LootDrop Setup (or the old Inno installer) installed: the default folder, or the folder its Installed apps entry names.</summary>
     public static bool IsInstalled => !IsPortable && InstalledByRegistration.Value;
     private static readonly Lazy<bool> InstalledByRegistration = new(() =>
