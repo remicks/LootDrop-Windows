@@ -1,8 +1,10 @@
 # LootDrop Windows 1.0.3
 
-Stable maintenance update. The interactive installer and legacy silent update options are unchanged.
+Stable appearance and managed update release. The interactive installer and legacy silent update options are unchanged.
 
 ## Discord summary
+
+- Explore 53 shared themes with preferred, dark and light modes, four bundled backdrops, 20 offline font families and six Windows font choices. Preview before saving; existing selections and personal wallpapers are preserved.
 
 - Setup can now accept a strict, no-window update for a verified existing installation. It refuses missing, mismatched or busy installs and never installs a new copy in this mode.
 - The strict mode updates the installed executable and recorded version only. It keeps your data, settings, shortcuts and startup choice, and does not launch LootDrop.

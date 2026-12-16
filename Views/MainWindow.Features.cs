@@ -318,7 +318,8 @@ public partial class MainWindow
     private void ApplySetupChoices(SetupChoices choices)
     {
         ApplyTheme(ThemeCatalog.Presets.ContainsKey(choices.Theme) ? choices.Theme : "Purple", customAccentHex, save: false);
-        FontChoiceBox.SelectedItem = FontCatalog.Resolve(choices.FontKey);
+        _fontKey = FontCatalog.Resolve(choices.FontKey).Key;
+        ApplyAppFont();
         selectedPlatforms.Clear(); foreach (var p in choices.Platforms.Where(IsKnownPlatform)) selectedPlatforms.Add(p);
         selectedStores.Clear(); foreach (var s in choices.Stores.Where(s => IsKnownStore(s) && s != "All")) selectedStores.Add(s);
         RememberFiltersCheck.IsChecked = selectedPlatforms.Count > 0 || selectedStores.Count > 0 || rememberFiltersOnLaunch;

@@ -68,7 +68,7 @@ Exports contain collection information and links. They are not encrypted; share 
 
 ## Themes, wallpaper and performance
 
-Themes offers 24 presets, including dark, light, pastel and neon combinations. Select a preset, adjust HEX/RGB if desired, and save a named custom theme. Its base colors are retained when reloaded.
+Themes offers 53 shared presets, each with preferred, dark and light modes. Preview a preset or adjust HEX/RGB, then choose Save preview or Discard preview. Personal wallpapers stay in place; four shared themes include bundled backdrops when no personal image is set.
 Wallpaper is optional and copied to the managed local folder. Low graphics mode disables covers/wallpaper. Software rendering is available for driver problems and takes effect after restart. Large or unsupported images are rejected for safety.
 
 ## Tray, startup and keyboard access
@@ -108,7 +108,7 @@ No administrator access, new network requests or Windows security changes are ne
 
 Settings starts with General, Window & tray, Appearance, Updates, and Help & About, followed by Library & backups and Activity & reports. Pick a category in the left submenu; compact navigation and desktop sidebar mode use a category dropdown. Only the relevant options are shown. Each page also shows a short description under its title.
 Resize the navigation by dragging the divider between it and the page, or focus the divider and use the Left and Right arrow keys; the width (160–360 px) is remembered, and Window & tray has Reset navigation width. LootDrop also remembers its window size and position; if that display is no longer connected, it opens on one that is. Turn off Remember window size and position in Window & tray to always open at the default size. The default size is shrunk to fit above the taskbar and centered on your main display. The bottom of the navigation shows the installed version.
-Appearance offers 14 shared offline font families, the Windows system font, and the existing Inter option. Outfit remains the default. Select a typeface for an instant preview throughout the interface. Bundled fonts work offline without installing fonts into Windows. The choice stays on this computer and collection imports preserve it. Additional font licenses and a reviewable local diagnostic summary are available under Help & About. Themes & app icons opens the existing theme page.
+Appearance offers 20 shared offline typefaces and six Windows font choices. Outfit remains the default. Select a typeface for an instant preview throughout the interface, then Save font or Discard font preview. Bundled fonts work offline without installing fonts into Windows. The choice stays on this computer and collection imports preserve it. Additional font licenses and a reviewable local diagnostic summary are available under Help & About. Themes & app icons opens the existing theme page.
 Pill-shaped switches control on/off preferences; rounder checkboxes keep their checkmarks for selections. Click a switch or its label, or focus it and press Space. A visible keyboard focus outline remains available. Low graphics mode disables the new switch animations. Changing fonts or navigating Settings does not enable Windows startup, download updates or turn on desktop docking.
 
 ## Auto-refresh, notifications and the show/hide shortcut

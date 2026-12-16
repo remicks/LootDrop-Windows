@@ -12,11 +12,13 @@ internal static class ThemeChecks
 {
     public static void Run(Action<bool, string> check, string temporaryRoot, bool screenshots)
     {
-        check(ThemeCatalog.Presets.Count == 24, "All twenty-four theme presets available");
-        check(ThemeCatalog.Presets.Values.Count(p => p.IsLight) == 7, "Seven light/pastel palettes available");
+        check(ThemeCatalog.Presets.Count == SuiteAppearance.SuiteAppearanceCatalog.Themes.Count, "All canonical theme presets available");
+        check(ThemeCatalog.Presets.Values.Count(p => p.IsLight) >= 7, "All historical light/pastel palettes remain available");
         check(ThemeCatalog.Resolve("unknown").Name == "Purple", "Unknown theme safely falls back to original Purple");
-        foreach (var palette in ThemeCatalog.Presets.Values)
+        foreach (var theme in ThemeCatalog.Presets.Keys)
+        foreach (var mode in new[] { "Preferred", "Dark", "Light" })
         {
+            var palette = ThemeCatalog.Resolve(theme, mode);
             var brushes = ThemeCatalog.Brushes(palette);
             var surfaces = new[] { palette.Background, palette.Sidebar, palette.Panel, palette.Card, palette.Input };
             foreach (var role in new[] { "PrimaryTextBrush", "MutedTextBrush", "TextAccentBrush", "SuccessBrush", "WarningBrush" })
@@ -49,13 +51,14 @@ internal static class ThemeChecks
         Dispatcher.UIThread.RunJobs();
         var themeButtons = window.GetLogicalDescendants().OfType<Button>()
             .Where(b => b.Tag is string name && ThemeCatalog.Presets.ContainsKey(name)).ToArray();
-        check(themeButtons.Length == 24, "All twenty-four presets have selectable UI buttons");
+        check(themeButtons.Length == 53, "All fifty-three shared presets have selectable UI buttons");
         var output = Path.Combine(AppContext.BaseDirectory, "theme-screenshots");
         if (screenshots) Directory.CreateDirectory(output);
         foreach (var palette in ThemeCatalog.Presets.Values)
         {
             themeButtons.Single(b => (string)b.Tag! == palette.Name).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Dispatcher.UIThread.RunJobs();
+            window.FindControl<Button>("ApplyAccentPreviewButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             var saved = new LocalLibraryService(folder).Load();
             check(saved.ThemeName == palette.Name, $"{palette.Name}: selection persists");
             check(window.Resources["AppBackgroundBrush"] is SolidColorBrush brush && brush.Color == Color.Parse(palette.Background), $"{palette.Name}: palette reaches actual window resources");

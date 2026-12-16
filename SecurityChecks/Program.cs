@@ -32,6 +32,11 @@ if (args.Contains("--suite-layout"))
     Console.WriteLine($"Completed {checks} per-user layout and ShellLink checks without registry writes.");
     return;
 }
+if (args.Contains("--suite-appearance-visuals"))
+{
+    SuiteAppearancePreviewChecks.Capture(Check, Path.Combine(AppContext.BaseDirectory, "suite-appearance-visuals"));
+    return;
+}
 if (args.Contains("--shared-ui"))
 {
     var scratch = Path.Combine(AppContext.BaseDirectory, "shared-ui-fixtures-" + Guid.NewGuid().ToString("N"));

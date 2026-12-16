@@ -26,6 +26,7 @@
     <Compile Include="..\Services\QuietUpdateOnly.cs" Link="Shared\QuietUpdateOnly.cs" />
     <Compile Include="..\Services\SingleInstance.cs" Link="Shared\SingleInstance.cs" />
     <Compile Include="..\Services\SetupOptions.cs" Link="Shared\SetupOptions.cs" />
+    <Compile Include="..\Services\SuiteAppearanceCatalog.cs" Link="Shared\SuiteAppearanceCatalog.cs" />
     <Compile Include="..\Services\ThemeCatalog.cs" Link="Shared\ThemeCatalog.cs" />
     <AvaloniaXaml Include="..\Styles\Controls.axaml" Link="Styles\Controls.axaml" />
     <AvaloniaXaml Include="..\Styles\Interface.axaml" Link="Styles\Interface.axaml" />

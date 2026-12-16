@@ -200,6 +200,7 @@ public partial class MainWindow : Window
             sidebarRight = state.SidebarRight;
             _dockEnabled = state.DesktopDockEnabled; _dockRight = state.DesktopDockRight;
             _dockMonitor = state.DesktopDockMonitor; _dockWidth = state.DesktopDockWidth;
+            themeMode = state.ThemeMode is "Dark" or "Light" ? state.ThemeMode : "Preferred";
             windowOpacityPercent = Math.Clamp(state.WindowOpacityPercent, 65, 100);
             wallpaperDimPercent = Math.Clamp(state.WallpaperDimPercent, 0, 95);
             lowGraphicsMode = state.LowGraphicsMode;
@@ -242,6 +243,7 @@ public partial class MainWindow : Window
             StatusText.Text = $"Saved library could not be read: {ex.Message}";
         }
         InitializeIconChoices();
+        InitializeSuiteThemes();
         InitializeSettingsInterface();
         InitializeWindowOptions(); InitializeFeatures(); InitializeGameInfo(); InitializePlay(); InitializeEasyUpdates();
         _isReady = true;
@@ -302,6 +304,7 @@ public partial class MainWindow : Window
                 StartInTray = startInTray,
                 SelectedStore = selectedStores.Count == 1 ? selectedStores.First() : "All",
                 SelectedStores = selectedStores.OrderBy(x => x).ToList(),
+                ThemeMode = themeMode,
                 ThemeName = themeName, AppIconKey = preferredIcon, AppFontKey = _fontKey,
                 CustomAccentHex = customAccentHex,
                 CustomThemeBasePreset = customThemeBasePreset,
@@ -895,7 +898,11 @@ public partial class MainWindow : Window
         return true;
     }
 
-    private string? accentDraft;
+    private string? accentDraft, presetDraft, themeModeDraft;
+    private string themeMode = "Preferred";
+    private bool syncingThemeMode;
+    private string? renderedBackgroundPreset;
+    private bool HighContrast => Application.Current?.PlatformSettings?.GetColorValues().ContrastPreference.ToString() == "High";
 
     private void ApplyTheme(string name, string customHex, bool save)
     {
@@ -908,14 +915,15 @@ public partial class MainWindow : Window
             hex = ThemePresets[name].Hex;
             color = Color.Parse(hex);
         }
-        accentDraft = null;
+        accentDraft = presetDraft = themeModeDraft = null;
+        SyncThemeMode();
         PaletteTransferStatus.Text = "";
         themeName = name;
         customAccentHex = customHex;
         if (!isCustom) customThemeBasePreset = name;
         RenderPalette(isCustom ? customThemeBasePreset : name, hex);
         var iconKey = ApplyResolvedIcon(isCustom ? ClosestIcon(color) : ThemePresets[name].Icon);
-        ThemeStatusText.Text = $"Active: {name} · Accent {hex.ToUpperInvariant()} · {iconKey} icon";
+        ThemeStatusText.Text = $"Active: {ThemeCatalog.DisplayName(name)} · Accent {hex.ToUpperInvariant()} · {iconKey} icon";
         ThemeErrorText.Text = "";
         SyncAccentControls(hex, color);
         ApplyAccentPreviewButton.IsEnabled = DiscardAccentPreviewButton.IsEnabled = false;
@@ -925,14 +933,75 @@ public partial class MainWindow : Window
 
     private void RenderPalette(string baseName, string hex)
     {
-        var palette = ThemeCatalog.Resolve(baseName) with { Hex = hex };
+        var palette = ThemeCatalog.Resolve(baseName, themeModeDraft ?? themeMode) with { Hex = hex };
+        if (HighContrast)
+            palette = palette with { IsLight = false, Hex = "#FFFF00", Background = "#000000", Sidebar = "#000000", Panel = "#000000",
+                Card = "#000000", Input = "#000000", Text = "#FFFFFF", Muted = "#FFFFFF" };
         RequestedThemeVariant = palette.IsLight ? Avalonia.Styling.ThemeVariant.Light : Avalonia.Styling.ThemeVariant.Dark;
         foreach (var brush in ThemeCatalog.Brushes(palette))
             Resources[brush.Key] = new SolidColorBrush(Color.Parse(brush.Value));
         foreach (var key in new[] { "SliderThumbBackground", "SliderThumbBackgroundPointerOver", "SliderThumbBackgroundPressed" })
             Resources[key] = Resources["AccentBrush"];
+        var backgroundPreset = ThemeCatalog.BundledBackground(baseName);
+        if (renderedBackgroundPreset != backgroundPreset)
+        {
+            renderedBackgroundPreset = backgroundPreset;
+            if (string.IsNullOrWhiteSpace(backgroundImagePath)) ApplyBackgroundImage();
+        }
         UpdateWallpaperOverlay();
+        UpdateSelectedButtons();
+    }
 
+    private void InitializeSuiteThemes()
+    {
+        foreach (var item in ThemeCatalog.Presets.Values)
+        {
+            var swatches = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 4 };
+            foreach (var color in new[] { item.Background, item.Hex, item.Text })
+                swatches.Children.Add(new Border { Width = 22, Height = 10, CornerRadius = new CornerRadius(2),
+                    Background = new SolidColorBrush(Color.Parse(color)) });
+            var label = ThemeCatalog.DisplayName(item.Name);
+            var button = new Button { Tag = item.Name, MinWidth = 145, HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Left,
+                Content = new StackPanel { Spacing = 5, Children = { swatches, new TextBlock { Text = label, TextWrapping = TextWrapping.Wrap } } } };
+            Avalonia.Automation.AutomationProperties.SetName(button, "Preview " + label);
+            button.Click += ThemePreset_Click;
+            SuiteThemeButtons.Children.Add(button);
+        }
+        SyncThemeMode();
+        if (Application.Current?.PlatformSettings is { } settings)
+        {
+            void Repaint(object? _, Avalonia.Platform.PlatformColorValues value)
+            {
+                if (_isReady) Dispatcher.UIThread.Post(() => { RenderThemeDraft(); ApplyBackgroundImage(); });
+            }
+            settings.ColorValuesChanged += Repaint;
+            Closed += (_, _) => settings.ColorValuesChanged -= Repaint;
+        }
+    }
+
+    private void SyncThemeMode()
+    {
+        syncingThemeMode = true;
+        try { ThemeModeBox.SelectedIndex = (themeModeDraft ?? themeMode) switch { "Dark" => 1, "Light" => 2, _ => 0 }; }
+        finally { syncingThemeMode = false; }
+    }
+
+    private void ThemeMode_Changed(object? sender, SelectionChangedEventArgs e)
+    {
+        if (!_isReady || syncingThemeMode) return;
+        var selected = ThemeModeBox.SelectedIndex switch { 1 => "Dark", 2 => "Light", _ => "Preferred" };
+        themeModeDraft = selected == themeMode ? null : selected;
+        RenderThemeDraft();
+        var active = accentDraft != null || presetDraft != null || themeModeDraft != null;
+        ApplyAccentPreviewButton.IsEnabled = DiscardAccentPreviewButton.IsEnabled = active;
+        ThemeStatusText.Text = active ? "Previewing appearance. Save or discard the preview." : "Saved appearance.";
+    }
+
+    private void RenderThemeDraft()
+    {
+        var key = presetDraft ?? (themeName == "Custom" ? customThemeBasePreset : themeName);
+        var hex = accentDraft ?? (presetDraft == null && themeName == "Custom" ? customAccentHex : ThemeCatalog.Resolve(key).Hex);
+        RenderPalette(key, hex);
     }
 
     private void SyncAccentControls(string hex, Color color)
@@ -957,7 +1026,7 @@ public partial class MainWindow : Window
         if (!TryHex(hex, out var color)) return;
         accentDraft = hex.Trim().ToUpperInvariant();
         PaletteTransferStatus.Text = "";
-        RenderPalette(customThemeBasePreset, accentDraft);
+        RenderPalette(presetDraft ?? customThemeBasePreset, accentDraft);
         SyncAccentControls(accentDraft, color);
         ThemeErrorText.Text = $"Previewing {accentDraft}. Save accent to keep it, or Discard preview.";
         ApplyAccentPreviewButton.IsEnabled = DiscardAccentPreviewButton.IsEnabled = true;
@@ -965,20 +1034,46 @@ public partial class MainWindow : Window
 
     private void ApplyAccentPreview_Click(object? sender, RoutedEventArgs e)
     {
-        if (accentDraft is not { } hex) return;
+        if (accentDraft == null && presetDraft == null && themeModeDraft == null) return;
         var previousTheme = themeName;
         var previousHex = customAccentHex;
-        ApplyTheme("Custom", hex, save: false);
+        var previousBase = customThemeBasePreset;
+        var previousMode = themeMode;
+        var chosenMode = themeModeDraft;
+        var chosenPreset = presetDraft;
+        var chosenAccent = accentDraft;
+        if (chosenAccent != null && chosenPreset != null) customThemeBasePreset = chosenPreset;
+        if (chosenMode != null) themeMode = chosenMode;
+        ApplyTheme(chosenAccent == null ? chosenPreset ?? previousTheme : "Custom", chosenAccent ?? customAccentHex, save: false);
         if (SaveLibrary())
         {
-            PaletteTransferStatus.Text = "Accent saved.";
+            PaletteTransferStatus.Text = chosenAccent == null ? "Theme saved." : "Accent saved.";
             return;
         }
+        customThemeBasePreset = previousBase;
+        themeMode = previousMode;
         ApplyTheme(previousTheme, previousHex, save: false);
-        PreviewAccent(hex);
-        PaletteTransferStatus.Text = "Accent could not be saved. Your preview is still available to retry or discard.";
+        themeModeDraft = chosenMode; SyncThemeMode();
+        if (chosenPreset != null) PreviewPreset(chosenPreset);
+        if (chosenAccent != null) PreviewAccent(chosenAccent);
+        if (chosenMode != null) { RenderThemeDraft(); ApplyAccentPreviewButton.IsEnabled = DiscardAccentPreviewButton.IsEnabled = true; }
+        PaletteTransferStatus.Text = chosenAccent == null
+            ? "Theme could not be saved. Your preview is still available to retry or discard."
+            : "Accent could not be saved. Your preview is still available to retry or discard.";
     }
 
+    private void PreviewPreset(string name)
+    {
+        if (!ThemePresets.TryGetValue(name, out var palette)) return;
+        presetDraft = name;
+        accentDraft = null;
+        PaletteTransferStatus.Text = "";
+        RenderPalette(name, palette.Hex);
+        SyncAccentControls(palette.Hex, Color.Parse(palette.Hex));
+        ThemeStatusText.Text = $"Previewing {ThemeCatalog.DisplayName(name)}. Save preview or discard to keep your saved appearance.";
+        ThemeErrorText.Text = "";
+        ApplyAccentPreviewButton.IsEnabled = DiscardAccentPreviewButton.IsEnabled = true;
+    }
     private void DiscardAccentPreview_Click(object? sender, RoutedEventArgs e) => ApplyTheme(themeName, customAccentHex, save: false);
 
     public void ApplySavedIcon()
@@ -1004,7 +1099,7 @@ public partial class MainWindow : Window
 
     private void ThemePreset_Click(object? sender, RoutedEventArgs e)
     {
-        if (sender is Button { Tag: string name }) ApplyTheme(name, customAccentHex, save: true);
+        if (sender is Button { Tag: string name }) PreviewPreset(name);
     }
 
     private void ApplyCustomHex_Click(object? sender, RoutedEventArgs e)
@@ -1041,7 +1136,7 @@ public partial class MainWindow : Window
 
     private void SaveCustomTheme_Click(object? sender, RoutedEventArgs e)
     {
-        if (accentDraft != null) { CustomThemeStatusText.Text = "Save or discard the accent preview first."; return; }
+        if (accentDraft != null || presetDraft != null || themeModeDraft != null) { CustomThemeStatusText.Text = "Save or discard the appearance preview first."; return; }
         var name = CustomThemeNameBox.Text?.Trim() ?? "";
         if (name.Length is < 1 or > 45)
         { CustomThemeStatusText.Text = "Give your theme a name between 1 and 45 characters."; return; }
@@ -1086,7 +1181,17 @@ public partial class MainWindow : Window
 
     private void ApplyBackgroundImage()
     {
-        if (string.IsNullOrWhiteSpace(backgroundImagePath))
+        if (!HighContrast && string.IsNullOrWhiteSpace(backgroundImagePath) && renderedBackgroundPreset is { } background)
+        {
+            using var bundled = Avalonia.Platform.AssetLoader.Open(new Uri("avares://LootDrop/Assets/SuiteBackgrounds/" + background));
+            ReplaceWallpaper(new Bitmap(bundled));
+            ThemeBackgroundImage.IsVisible = !lowGraphicsMode;
+            ThemeBackgroundOverlay.IsVisible = ThemeBackgroundImage.IsVisible;
+            BackgroundStatusText.Text = lowGraphicsMode ? "Wallpaper disabled by low graphics mode." : "Using the bundled theme background.";
+            UpdateWallpaperOverlay();
+            return;
+        }
+        if (HighContrast || string.IsNullOrWhiteSpace(backgroundImagePath))
         {
             ReplaceWallpaper(null);
             ThemeBackgroundImage.IsVisible = false;
@@ -1255,7 +1360,7 @@ public partial class MainWindow : Window
         ApplyAppearancePreferences();
         Classes.Set("reduced-motion", lowGraphicsMode);
         // Reload the wallpaper only when the low-graphics visibility setting changes.
-        ThemeBackgroundImage.IsVisible = !lowGraphicsMode && !string.IsNullOrWhiteSpace(backgroundImagePath) && ThemeBackgroundImage.Source != null;
+        ThemeBackgroundImage.IsVisible = !lowGraphicsMode && !HighContrast && ThemeBackgroundImage.Source != null;
         ThemeBackgroundOverlay.IsVisible = ThemeBackgroundImage.IsVisible;
         if (lowGraphicsMode)
         {
@@ -1284,8 +1389,9 @@ public partial class MainWindow : Window
 
     private void UpdateWallpaperOverlay()
     {
-        var alpha = (byte)Math.Clamp((int)Math.Round(wallpaperDimPercent * 255.0 / 100), 0, 255);
-        var baseColor = Color.Parse(ThemeCatalog.Resolve(customThemeBasePreset).Background);
+        var scrim = renderedBackgroundPreset != null && string.IsNullOrWhiteSpace(backgroundImagePath) ? Math.Max(82, wallpaperDimPercent) : wallpaperDimPercent;
+        var alpha = (byte)Math.Clamp((int)Math.Round(scrim * 255.0 / 100), 0, 255);
+        var baseColor = (Resources["AppBackgroundBrush"] as SolidColorBrush)?.Color ?? Color.Parse(ThemeCatalog.Resolve(customThemeBasePreset).Background);
         ThemeBackgroundOverlay.Background = new SolidColorBrush(Color.FromArgb(alpha, baseColor.R, baseColor.G, baseColor.B));
     }
 

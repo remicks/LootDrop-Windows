@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using Avalonia.Media;
+using SuiteAppearance;
 
 namespace LootDrop.Services;
 
@@ -12,9 +13,12 @@ public sealed record ThemePalette(string Name, string Hex, string Icon, bool IsL
 
 public static class ThemeCatalog
 {
-    public static IReadOnlyDictionary<string, ThemePalette> Presets { get; } = BuildPresets();
+    private static readonly IReadOnlyDictionary<string, ThemePalette> Legacy = BuildLegacyPresets();
+    private static readonly IReadOnlyDictionary<string, SuiteTheme> Shared = SuiteAppearanceCatalog.Themes.ToDictionary(t => Key(t.Name), StringComparer.OrdinalIgnoreCase);
+    public static IReadOnlyDictionary<string, ThemePalette> Presets { get; } = new ReadOnlyDictionary<string, ThemePalette>(
+        Shared.ToDictionary(item => item.Key, item => Legacy.TryGetValue(item.Key, out var legacy) ? legacy : Adapt(item.Key, item.Value, item.Value.PrefersLight), StringComparer.OrdinalIgnoreCase));
 
-    private static IReadOnlyDictionary<string, ThemePalette> BuildPresets()
+    private static IReadOnlyDictionary<string, ThemePalette> BuildLegacyPresets()
     {
         var items = new Dictionary<string, ThemePalette>(StringComparer.OrdinalIgnoreCase);
         foreach (var (name, hex, icon) in new[]
@@ -47,7 +51,24 @@ public static class ThemeCatalog
             => items[name] = new(name, hex, icon, light, bg, side, panel, card, input, text, muted);
     }
 
-    public static ThemePalette Resolve(string? name) => name != null && Presets.TryGetValue(name, out var palette) ? palette : Presets["Purple"];
+    private static string Key(string name) => name switch { "Gold" => "suite-gold", "LootDrop Gold" => "Gold", _ => name };
+
+    public static string DisplayName(string key) => Shared.TryGetValue(key, out var value) ? value.Name : key;
+    public static string? BundledBackground(string key) => Shared.TryGetValue(key, out var value) ? value.Background : null;
+
+    private static ThemePalette Adapt(string key, SuiteTheme theme, bool light)
+    {
+        var palette = light ? theme.Light : theme.Dark;
+        var icon = Legacy.TryGetValue(key, out var saved) ? saved.Icon : "purple";
+        return new(key, theme.Accent, icon, light, palette.Canvas, palette.Rail, palette.Panel,
+            palette.Panel, palette.Input, palette.Ink, palette.Muted);
+    }
+
+    public static ThemePalette Resolve(string? name, string mode = "Preferred")
+    {
+        var key = name != null && Presets.ContainsKey(name) ? name : "Purple";
+        return mode is "Dark" or "Light" ? Adapt(key, Shared[key], mode == "Light") : Presets[key];
+    }
 
     public static IReadOnlyDictionary<string, string> Brushes(ThemePalette palette)
     {

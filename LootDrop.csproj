@@ -21,7 +21,7 @@
     <Folder Include="Models\" />
     <!-- Only ICOs and the selected local branding artwork are embedded. -->
     <AvaloniaResource Include="Assets\Fonts\*.ttf" /><AvaloniaResource Include="Assets\Fonts\*-OFL.txt" />
-    <AvaloniaResource Include="Assets\lootdrop-*.ico" /><AvaloniaResource Include="Assets\Branding\degenerates-inc-duo.png" />
+    <AvaloniaResource Include="Assets\SuiteBackgrounds\*.jpg" /><AvaloniaResource Include="Assets\lootdrop-*.ico" /><AvaloniaResource Include="Assets\Branding\degenerates-inc-duo.png" />
   </ItemGroup>
 
   <ItemGroup>
