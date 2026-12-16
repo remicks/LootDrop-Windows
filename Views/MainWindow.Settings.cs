@@ -28,7 +28,7 @@ public partial class MainWindow
         FontLicenseText.Text = string.Join("\n\n", FontCatalog.Choices.Where(c => c.LicenseStem != null).Select(choice => {
             using var stream = AssetLoader.Open(new Uri("avares://LootDrop/Assets/Fonts/" + choice.LicenseStem + "-OFL.txt"));
             using var reader = new StreamReader(stream); return choice.Name + "\n" + reader.ReadToEnd(); }));
-        FontAvailabilityText.Text = "14 shared fonts, plus the Windows system font and Inter. Changes apply instantly and stay on this computer.";
+        FontAvailabilityText.Text = $"{FontCatalog.Choices.Count(c => c.Key is not ("system" or "inter"))} shared fonts, plus the Windows system font and Inter. Changes apply instantly and stay on this computer.";
         ApplyAppFont();
         SelectSettingsCategory("general");
     }

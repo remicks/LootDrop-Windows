@@ -197,7 +197,7 @@ public partial class MainWindow
         try
         {
             Directory.CreateDirectory(ProblemReporter.Directory);
-            Process.Start(new ProcessStartInfo("explorer.exe") { ArgumentList = { ProblemReporter.Directory }, UseShellExecute = false });
+            Process.Start(new ProcessStartInfo("explorer.exe") { ArgumentList = { ProblemReporter.Directory }, UseShellExecute = false })?.Dispose();
         }
         catch (Exception ex) { ProblemReportsText.Text = "Could not open the folder: " + ex.Message; }
     }

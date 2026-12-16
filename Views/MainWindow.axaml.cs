@@ -1259,7 +1259,8 @@ public partial class MainWindow : Window
         ThemeBackgroundOverlay.IsVisible = ThemeBackgroundImage.IsVisible;
         if (lowGraphicsMode)
         {
-            foreach (var offer in AllOffers) offer.CoverImage = null;
+            // Release the native bitmaps now, as the refresh paths do, instead of leaving them to the finalizer.
+            foreach (var offer in AllOffers) { var cover = offer.CoverImage; offer.CoverImage = null; cover?.Dispose(); }
         }
         if (!deferSave) { SaveLibrary(); return; }
         // One dispatcher writer: immediate saves (including exit and updater handoff) cancel
@@ -1373,7 +1374,7 @@ public partial class MainWindow : Window
         if (!game.ClaimButtonEnabled || !AllOffers.Contains(game)) return;
         try
         {
-            Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true });
+            Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true })?.Dispose();
             StatusText.Text = "Check the final store price yourself. Opening a claim page does not mark a game as claimed.";
         }
         catch (Exception ex) { StatusText.Text = $"Could not open claim page: {ex.Message}"; }
@@ -1399,13 +1400,13 @@ public partial class MainWindow : Window
 
     private void CheapShark_Click(object? sender, RoutedEventArgs e)
     {
-        try { Process.Start(new ProcessStartInfo("https://www.cheapshark.com/") { UseShellExecute = true }); }
+        try { Process.Start(new ProcessStartInfo("https://www.cheapshark.com/") { UseShellExecute = true })?.Dispose(); }
         catch (Exception ex) { StatusText.Text = $"Could not open CheapShark.com: {ex.Message}"; }
     }
 
     private void GamerPower_Click(object? sender, RoutedEventArgs e)
     {
-        try { Process.Start(new ProcessStartInfo("https://www.gamerpower.com/") { UseShellExecute = true }); }
+        try { Process.Start(new ProcessStartInfo("https://www.gamerpower.com/") { UseShellExecute = true })?.Dispose(); }
         catch (Exception ex) { StatusText.Text = $"Could not open GamerPower.com: {ex.Message}"; }
     }
 }

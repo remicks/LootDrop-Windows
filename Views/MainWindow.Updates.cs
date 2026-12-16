@@ -95,6 +95,6 @@ public partial class MainWindow
         if(_availableUpdate==null)return;
         // Reconstruct the fixed repository address rather than launching arbitrary metadata.
         var url=UpdateService.ReleasesUrl + "/tag/" + _availableUpdate.Tag;
-        try{Process.Start(new ProcessStartInfo(url){UseShellExecute=true});}catch(Exception){UpdateStatusText.Text="Could not open the release page. Visit github.com/remicks/LootDrop-Windows/releases manually.";}
+        try{Process.Start(new ProcessStartInfo(url){UseShellExecute=true})?.Dispose();}catch(Exception){UpdateStatusText.Text="Could not open the release page. Visit github.com/remicks/LootDrop-Windows/releases manually.";}
     }
 }

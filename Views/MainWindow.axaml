@@ -215,7 +215,7 @@
                     <Button x:Name="NavUpdateButton" Grid.ColumnSpan="2" IsVisible="False" Click="FooterUpdate_Click" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                             Background="{DynamicResource AccentBrush}" Foreground="{DynamicResource OnAccentBrush}" AutomationProperties.Name="Install the available LootDrop update">⬆ Update</Button>
                     <Button x:Name="NavDockButton" Grid.Row="1" Click="FooterDock_Click"
-                            ToolTip.Tip="Desktop sidebar: pin LootDrop to the edge of the screen as a narrow sidebar that reserves desktop space. Options are in Settings › Window &amp; layout."
+                            ToolTip.Tip="Desktop sidebar: pin LootDrop to the edge of the screen as a narrow sidebar that reserves desktop space. Options are in Settings › Window &amp; tray."
                             AutomationProperties.Name="Desktop sidebar mode">⇥ Sidebar</Button>
                     <Button x:Name="NavQuitButton" Grid.Row="1" Grid.Column="1" Click="FooterQuit_Click"
                             ToolTip.Tip="Quit LootDrop completely (it will not stay in the tray)"

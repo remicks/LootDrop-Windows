@@ -153,6 +153,7 @@ public sealed class LibraryState
     public int SortIndex { get; set; }
     public bool MinimizeToTray { get; set; } = true;
     public bool CloseToTray { get; set; } = false;
+    // Written for older copies and the checks only: whether LootDrop starts with Windows is always read from the Run key.
     public bool StartWithWindows { get; set; } = false;
     public bool StartInTray { get; set; }
     public List<string> SelectedStores { get; set; } = new();

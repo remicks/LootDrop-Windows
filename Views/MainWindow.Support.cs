@@ -38,6 +38,15 @@ public partial class MainWindow
         catch (Exception) { SupportLinkStatus.Text = "Could not open your browser. Visit " + url + "."; }
     }
 
+    /// <summary>Gives a dialog the window's palette, font and light or dark variant, as the update confirmation does.</summary>
+    private void ApplyDialogTheme(Window dialog)
+    {
+        dialog.RequestedThemeVariant = RequestedThemeVariant;
+        dialog.FontFamily = FontFamily;
+        if (Resources["AppBackgroundBrush"] is Avalonia.Media.IBrush background) dialog.Background = background;
+        if (Resources["PrimaryTextBrush"] is Avalonia.Media.IBrush text) dialog.Foreground = text;
+    }
+
     // Construct from a fixed allowlist, never by reading or parsing logs, paths, libraries or error messages.
     public static string RedactedDiagnostics(Version version, bool installed, bool portable, bool includeTester) =>
         $"LootDrop Windows {version.ToString(3)}\nCopy type: {CopyKind(installed, portable)}\nUpdate channel: " +
@@ -54,6 +63,7 @@ public partial class MainWindow
         Avalonia.Automation.AutomationProperties.SetName(preview, "Redacted diagnostic summary");
         var dialog = new Window { Title = "Review diagnostics", Width = 550, Height = 330, MinWidth = 340, MinHeight = 270,
             Icon = Icon, WindowStartupLocation = WindowStartupLocation.CenterOwner, ShowInTaskbar = false };
+        ApplyDialogTheme(dialog);
         close.Click += (_, _) => dialog.Close();
         copy.Click += async (_, _) =>
         {
@@ -79,8 +89,10 @@ public partial class MainWindow
     {
         var no = new Button { Content = "Cancel", IsDefault = true, IsCancel = true };
         var yes = new Button { Content = "Restore defaults" };
-        var dialog = new Window { Title = "Restore appearance defaults", Width = 470, Height = 220, Icon = Icon,
+        // Sized to its text, so large fonts or Windows text scaling don't clip it.
+        var dialog = new Window { Title = "Restore appearance defaults", Width = 470, SizeToContent = SizeToContent.Height, Icon = Icon,
             WindowStartupLocation = WindowStartupLocation.CenterOwner, ShowInTaskbar = false };
+        ApplyDialogTheme(dialog);
         no.Click += (_, _) => dialog.Close(false); yes.Click += (_, _) => dialog.Close(true);
         dialog.Content = new StackPanel { Margin = new Thickness(18), Spacing = 14, Children =
         {

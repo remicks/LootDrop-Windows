@@ -121,7 +121,7 @@ public partial class MainWindow
         if (!_backgroundWork) { LookupStatusText.Text = "Would open " + uri.IdnHost + "."; return; }
         try
         {
-            Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true });
+            Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true })?.Dispose();
             LookupStatusText.Text = "Opened " + uri.IdnHost + " in your browser.";
         }
         catch (Exception) { LookupStatusText.Text = "Couldn't open your browser. The address is " + uri.AbsoluteUri; }
