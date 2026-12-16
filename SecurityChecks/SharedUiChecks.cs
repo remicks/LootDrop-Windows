@@ -59,8 +59,8 @@ internal static class SharedUiChecks
         check(categories.Take(5).SequenceEqual(new[] { "General", "Window & tray", "Appearance", "Updates", "Help & About" }), "Common Settings order is exact");
         check(window.FindControl<TextBlock>("InstalledVersionText")!.Text!.Contains("Current version:") &&
             window.FindControl<TextBlock>("InstalledVersionText")!.Text!.Contains("Unpacked") &&
-            window.FindControl<TextBlock>("ChannelStatusText")!.Text!.Contains("Stable releases only") &&
-            !window.FindControl<TextBlock>("LastCheckedText")!.Text!.EndsWith("not yet"), "Current copy, channel and saved check time are distinct");
+            window.FindControl<TextBlock>("ChannelStatusText")!.Text!.Contains("Tester releases included") &&
+            !window.FindControl<TextBlock>("LastCheckedText")!.Text!.EndsWith("not yet"), "Current copy, a tester channel chosen after the stable move, and saved check time are distinct");
         check(MainWindow.CopyKind(true, false) == "Installed" && MainWindow.CopyKind(false, true) == "Portable", "Installed and portable copy labels remain distinct");
         check(MainWindow.RedactedDiagnostics(new Version(0, 8, 6), false, true, false) ==
             "LootDrop Windows 0.8.6\nCopy type: Portable\nUpdate channel: Stable releases only",
