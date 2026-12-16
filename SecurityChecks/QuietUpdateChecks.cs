@@ -40,7 +40,7 @@ internal static class QuietUpdateChecks
                 entry.Write("1.0.3");
             bytes.Position = 0; return bytes;
         };
-        int Run(Version? requested = null) => (int)replace.Invoke(null, [target, requested ?? expected, next, package, registeredCheck, version, busyCheck, commit])!;
+        int Run(Version? requested = null, Action<string,string,string?>? swap = null) => (int)replace.Invoke(null, [target, requested ?? expected, next, package, registeredCheck, version, busyCheck, commit, swap])!;
         check(Run() == 1603 && !Directory.Exists(target) && payloadReads == 0, "Quiet update never creates or repairs missing install");
         Directory.CreateDirectory(target);
         File.WriteAllText(exe, "1.0.2");
@@ -60,6 +60,12 @@ internal static class QuietUpdateChecks
         failCommit = true;
         check(Run() == 1603 && File.ReadAllText(exe) == "1.0.2" && commits == 0, "Metadata failure rolls back native replacement");
         failCommit = false;
+        int partial = Run(swap: (_, destination, backup) =>
+        {
+            File.Move(destination, backup!);
+            throw new IOException("Simulated partial native replacement with backup but no destination");
+        });
+        check(partial == 1603 && File.ReadAllText(exe) == "1.0.2", "Partial ReplaceFile failure restores the verified original even before the swap returns");
         check(Run() == 0 && File.ReadAllText(exe) == "1.0.3" && File.ReadAllText(peer) == "keep" && commits == 1 &&
               !Directory.EnumerateFiles(target, ".quiet-update-*").Any(), "Successful native replacement verifies version and preserves unrelated files");
         check(Run() == 1603 && commits == 1, "Stale expected version cannot overwrite verified update");

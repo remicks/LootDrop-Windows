@@ -99,13 +99,16 @@ public static class QuietUpdateOnly
     }
 
     internal static int Replace(string folder, Version expected, Version next, Func<Stream?> embeddedPayload,
-        Func<bool> registered, Func<string, Version?> versionOf, Func<bool> busy, Action commitVersion)
+        Func<bool> registered, Func<string, Version?> versionOf, Func<bool> busy, Action commitVersion,
+        Action<string, string, string?>? replaceFile = null)
     {
         if (next <= expected || !registered() || !ValidFiles(folder, expected, versionOf)) return Installation.ExitFailed;
         if (busy()) return Busy;
         var exe = Path.Combine(folder, Installation.ExeName);
         var staged = Path.Combine(folder, ".quiet-update-" + Guid.NewGuid().ToString("N") + ".exe");
-        var backup = staged + ".previous";
+        var backup = Path.Combine(folder, "LootDrop-quiet-recovery-" + Guid.NewGuid().ToString("N") + ".exe");
+        byte[]? original = null, candidate = null;
+        bool replaceAttempted = false;
         bool stagedOwned = false, swapped = false, committed = false;
         try
         {
@@ -123,12 +126,14 @@ public static class QuietUpdateOnly
             }
             if (!Installation.CheckPlainPath(staged) || !Installation.CheckPlainPath(backup) || File.Exists(backup) || Directory.Exists(backup) || versionOf(staged) != next)
                 return Installation.ExitFailed;
-            var digest = Hash(staged);
+            candidate = Hash(staged);
             if (busy()) return Busy;
             if (!registered() || !ValidFiles(folder, expected, versionOf)) return Installation.ExitFailed;
-            File.Replace(staged, exe, backup, ignoreMetadataErrors: false);
+            original = Hash(exe);
+            replaceAttempted = true;
+            (replaceFile ?? ReplaceWithBackup)(staged, exe, backup);
             swapped = true;
-            if (!Installation.CheckPlainPath(exe) || versionOf(exe) != next || !Hash(exe).SequenceEqual(digest))
+            if (!Installation.CheckPlainPath(exe) || versionOf(exe) != next || !Hash(exe).SequenceEqual(candidate))
                 return Installation.ExitFailed;
             commitVersion();
             committed = true;
@@ -139,14 +144,34 @@ public static class QuietUpdateOnly
         { return Installation.ExitFailed; }
         finally
         {
-            if (!committed && swapped && Installation.CheckPlainPath(backup) && Installation.CheckPlainPath(exe) && File.Exists(backup))
-            {
-                try { File.Replace(backup, exe, null, ignoreMetadataErrors: false); }
-                catch (IOException) { } // Retain our uniquely named backup for manual recovery if rollback itself cannot run.
-                catch (UnauthorizedAccessException) { }
-            }
+            // Windows may have made the backup or moved the destination before File.Replace reports failure.
+            if (!committed && replaceAttempted && original != null && candidate != null)
+                RecoverVerifiedOriginal(exe, backup, original, candidate);
             if (stagedOwned) DeleteOurFile(staged);
             if (committed) DeleteOurFile(backup);
+        }
+    }
+
+    private static void ReplaceWithBackup(string staged, string exe, string? backup) =>
+        File.Replace(staged, exe, backup, ignoreMetadataErrors: false);
+
+    private static void RecoverVerifiedOriginal(string exe, string backup, byte[] original, byte[] candidate)
+    {
+        try
+        {
+            if (!Installation.CheckPlainPath(backup) || !Installation.CheckPlainPath(exe) || !File.Exists(backup) ||
+                !Hash(backup).SequenceEqual(original)) return;
+            if (!File.Exists(exe)) File.Move(backup, exe, overwrite: false);
+            else
+            {
+                var current = Hash(exe);
+                if (current.SequenceEqual(candidate)) ReplaceWithBackup(backup, exe, null);
+                // Unknown or already-original destination: do not overwrite it. Keep the recovery file.
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException)
+        {
+            // An independently failed recovery must keep the verified, distinctly named original for manual recovery.
         }
     }
 

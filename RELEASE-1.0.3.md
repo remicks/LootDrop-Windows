@@ -10,3 +10,5 @@ Stable maintenance update. The interactive installer and legacy silent update op
 ## Managed update contract
 
 The signed setup executable accepts `--quiet-update-only --expected-install-dir <fully qualified path> --expected-installed-version <major.minor.patch>` with no extra switches. It requires one current-user registration matching the path, installed version and existing owned executable manifest. It verifies the target again immediately before replacing the executable and rolls the replacement back on failure. Exit 0 is verified success, 1618 is busy, and 1603 is refusal or failure. Never use this mode to attempt repair or a new install. The caller still must verify the downloaded setup against the signed release checksums.
+
+If Windows itself cannot restore the verified prior executable after an unsuccessful swap, Setup preserves it beside the installed file as a LootDrop-quiet-recovery-*.exe backup. Do not treat a failed update as installed; repair from the previously verified package or contact support before replacing files.
