@@ -114,7 +114,7 @@ public partial class MainWindow
         if (!_backgroundWork) { StatusText.Text = $"Would ask {launcher} to open {game.Title}."; return; }
         try
         {
-            Process.Start(new ProcessStartInfo(uri.OriginalString) { UseShellExecute = true });
+            Process.Start(new ProcessStartInfo(uri.OriginalString) { UseShellExecute = true })?.Dispose();
             StatusText.Text = installed != null ? $"Asked {launcher} to start {GameInfoService.CleanTitle(game.Title)}." : "Opened Steam's install dialog.";
         }
         catch (Exception) { StatusText.Text = $"Couldn't open {launcher}. Is it still installed?"; }

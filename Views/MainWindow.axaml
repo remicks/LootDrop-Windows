@@ -215,7 +215,7 @@
                     <Button x:Name="NavUpdateButton" Grid.ColumnSpan="2" IsVisible="False" Click="FooterUpdate_Click" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                             Background="{DynamicResource AccentBrush}" Foreground="{DynamicResource OnAccentBrush}" AutomationProperties.Name="Install the available LootDrop update">⬆ Update</Button>
                     <Button x:Name="NavDockButton" Grid.Row="1" Click="FooterDock_Click"
-                            ToolTip.Tip="Desktop sidebar: pin LootDrop to the edge of the screen as a narrow sidebar that reserves desktop space. Options are in Settings › Window &amp; layout."
+                            ToolTip.Tip="Desktop sidebar: pin LootDrop to the edge of the screen as a narrow sidebar that reserves desktop space. Options are in Settings › Window &amp; tray."
                             AutomationProperties.Name="Desktop sidebar mode">⇥ Sidebar</Button>
                     <Button x:Name="NavQuitButton" Grid.Row="1" Grid.Column="1" Click="FooterQuit_Click"
                             ToolTip.Tip="Quit LootDrop completely (it will not stay in the tray)"
@@ -315,6 +315,18 @@
                                    FontSize="11"
                                    Margin="0,5,0,0"/>
                     </StackPanel>
+
+                    <!-- Shown once, on the start that moves a library from the old tester-release default to stable releases. -->
+                    <Border x:Name="UpdateChannelNotice" IsVisible="False" Background="{DynamicResource PanelBrush}" CornerRadius="10" Padding="12">
+                        <StackPanel Spacing="8">
+                            <TextBlock x:Name="UpdateChannelNoticeText" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                                       Text="LootDrop is now a stable release, so this copy now gets stable releases only. To keep getting tester builds, turn on Include tester prereleases in Settings › Updates."/>
+                            <WrapPanel>
+                                <Button Content="Open Updates" Click="ChannelNoticeOpenUpdates_Click"/>
+                                <Button Content="Dismiss" Click="ChannelNoticeDismiss_Click"/>
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
 
                     <!-- STATISTICS -->
 
@@ -729,11 +741,14 @@
                             <TextBlock Text="App updates" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource TextAccentBrush}"/>
                             <TextBlock x:Name="InstalledVersionText"/>
                             <TextBlock x:Name="AvailableVersionText" Text="Available version: not checked"/>
-                            <TextBlock x:Name="ChannelStatusText" Text="Channel: Tester releases included"/>
+                            <TextBlock x:Name="ChannelStatusText" Text="Channel: Stable releases only"/>
                             <TextBlock x:Name="LastCheckedText" Text="Last checked: not yet"/>
                             <TextBlock Text="LootDrop checks public releases from remicks/LootDrop-Windows on GitHub. Checking does not download or install anything. GitHub receives your network address; no store credentials or collection data are sent." TextWrapping="Wrap" Classes="muted"/>
                             <CheckBox MinHeight="44" Theme="{StaticResource PreferenceSwitch}" x:Name="CheckUpdatesAutomaticallyCheck" Content="Check for updates automatically (about once a day)" IsChecked="True" Foreground="{DynamicResource PrimaryTextBrush}"/>
-                            <CheckBox x:Name="IncludePrereleasesCheck" Content="Include tester prereleases" IsChecked="True" ToolTip.Tip="On by default, because every LootDrop build so far is a tester prerelease. Turn off to get only stable releases."/>
+                            <CheckBox MinHeight="44" Theme="{StaticResource PreferenceSwitch}" x:Name="IncludePrereleasesCheck" Content="Include tester prereleases" IsChecked="False" Foreground="{DynamicResource PrimaryTextBrush}"
+                                      ToolTip.Tip="Off by default: you get stable releases. Turn on to also get tester builds, which arrive sooner but are less tested."/>
+                            <TextBlock x:Name="UpdateChannelMovedText" IsVisible="False" TextWrapping="Wrap" Classes="muted"
+                                       Text="LootDrop is now a stable release, so this copy was moved to stable releases once. Turn on Include tester prereleases to keep getting tester builds; your choice is kept from now on."/>
                             <WrapPanel><Button x:Name="CheckUpdatesButton" Content="Check for app updates" Click="CheckUpdates_Click"/><Button x:Name="CancelUpdateButton" Content="Cancel" IsEnabled="False" Click="CancelUpdate_Click"/><Button x:Name="ReleaseNotesButton" Content="Release notes ↗" IsEnabled="False" Click="UpdateReleaseNotes_Click"/></WrapPanel>
                             <TextBlock x:Name="UpdateStatusText" Text="No update check yet this session." TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
                             <ComboBox x:Name="UpdatePackages" HorizontalAlignment="Stretch" PlaceholderText="Available installer or portable package" AutomationProperties.Name="Update package"/>

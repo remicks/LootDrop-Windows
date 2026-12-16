@@ -128,7 +128,7 @@ internal static class UpdateChecks
         var requests=0;var fail=false;
         using var client=new HttpClient(new UpdateHandler(_=>{requests++;return new HttpResponseMessage(fail?HttpStatusCode.ServiceUnavailable:HttpStatusCode.OK){Content=new ByteArrayContent(Json(Release("v9.0.0",pre:true)))};}));
         var window=new MainWindow(new LocalLibraryService(Path.Combine(root,"updates-ui")),false,updateService:TestSigning.Service(client));window.Show();
-        check(requests==0 && window.FindControl<CheckBox>("IncludePrereleasesCheck")!.IsChecked==true,"No startup update request in checks; the tester channel is on by default because every LootDrop build is a tester prerelease");
+        check(requests==0 && window.FindControl<CheckBox>("IncludePrereleasesCheck")!.IsChecked==false && !window.FindControl<Border>("UpdateChannelNotice")!.IsVisible,"No startup update request in checks; a new library gets stable releases without a channel notice");
         window.FindControl<CheckBox>("IncludePrereleasesCheck")!.IsChecked=true;
         TestSigning.Wait(window.CheckForUpdatesAsync());Dispatcher.UIThread.RunJobs();
         check(requests==1 && window.FindControl<TextBlock>("UpdateStatusText")!.Text!.Contains("v9.0.0") && window.FindControl<Button>("DownloadUpdateButton")!.IsEnabled,"Real update UI shows a newer tester release and enables its validated download");
@@ -141,6 +141,22 @@ internal static class UpdateChecks
         fail=true;TestSigning.Wait(window.CheckForUpdatesAsync());Dispatcher.UIThread.RunJobs();
         check(!window.FindControl<Button>("DownloadUpdateButton")!.IsEnabled && window.FindControl<TextBlock>("UpdateStatusText")!.Text!.Contains("Could not check"),"Failed update check does not claim up-to-date or retain stale download");
         window.AllowExit();window.Close();
+
+        // A library saved while tester prereleases were the default moves to stable releases once; a later opt-in is kept.
+        var legacyLibrary=new LocalLibraryService(Path.Combine(root,"updates-legacy-channel"));
+        Directory.CreateDirectory(legacyLibrary.DataDirectory);
+        File.WriteAllText(Path.Combine(legacyLibrary.DataDirectory,"library.json"),"{\"IncludePrereleases\":true,\"CheckUpdatesAutomatically\":true}");
+        var legacy=new MainWindow(legacyLibrary,false,updateService:TestSigning.Service(client));legacy.Show();Dispatcher.UIThread.RunJobs();
+        check(legacy.FindControl<CheckBox>("IncludePrereleasesCheck")!.IsChecked==false && legacy.FindControl<Border>("UpdateChannelNotice")!.IsVisible &&
+            legacy.FindControl<TextBlock>("UpdateChannelMovedText")!.IsVisible && legacy.FindControl<TextBlock>("ChannelStatusText")!.Text=="Channel: Stable releases only" &&
+            !legacyLibrary.Load().IncludePrereleases && legacyLibrary.Load().UpdateChannelVersion==MainWindow.CurrentUpdateChannelVersion,
+            "A library on the old tester default moves to stable releases, saves the move and says how to switch back");
+        legacy.FindControl<CheckBox>("IncludePrereleasesCheck")!.IsChecked=true;Dispatcher.UIThread.RunJobs();
+        legacy.AllowExit();legacy.Close();
+        var reopened=new MainWindow(legacyLibrary,false,updateService:TestSigning.Service(client));reopened.Show();Dispatcher.UIThread.RunJobs();
+        check(reopened.FindControl<CheckBox>("IncludePrereleasesCheck")!.IsChecked==true && !reopened.FindControl<Border>("UpdateChannelNotice")!.IsVisible && legacyLibrary.Load().IncludePrereleases,
+            "Turning tester prereleases back on after the move is kept, with no second notice");
+        reopened.AllowExit();reopened.Close();
     }
     public static async Task RunLive()
     {

@@ -11,7 +11,7 @@ public partial class MainWindow
         if (sender is not Button { Tag: string id } || !StoreSignInShortcuts.TryCreateLaunch(id, out var start)) return;
         try
         {
-            Process.Start(start);
+            Process.Start(start)?.Dispose();
             StoreSignInStatus.Text = "Browser handoff requested. LootDrop cannot check your sign-in status. Return to Discover after signing in.";
         }
         catch (Exception) { StoreSignInStatus.Text = "Could not open your default browser. Open the displayed official address manually."; }

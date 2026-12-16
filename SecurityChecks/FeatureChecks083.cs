@@ -33,8 +33,21 @@ internal static class FeatureChecks083
     {
         var now = new DateTime(2026, 12, 3, 18, 45, 0, DateTimeKind.Utc);
         check(MainWindow.AutomaticCheckDue(true, null, now) && !MainWindow.AutomaticCheckDue(true, now.AddHours(-3), now) && MainWindow.AutomaticCheckDue(true, now.AddHours(-21), now) && !MainWindow.AutomaticCheckDue(false, null, now) && MainWindow.AutomaticCheckDue(true, now.AddDays(2), now), "The quiet update check runs about once a day, only when on, and isn't stuck by a clock change");
+        check(MainWindow.AutomaticCheckPoll <= TimeSpan.FromHours(1) && MainWindow.AutomaticRetryDue(0, null, now) && !MainWindow.AutomaticRetryDue(1, now.AddMinutes(-30), now) &&
+            MainWindow.AutomaticRetryDue(1, now.AddHours(-1), now) && !MainWindow.AutomaticRetryDue(3, now.AddHours(-3), now) && MainWindow.AutomaticRetryDue(3, now.AddHours(-4), now) &&
+            MainWindow.AutomaticRetryDelay(50) == MainWindow.AutomaticCheckInterval && MainWindow.AutomaticRetryDue(2, now.AddHours(5), now),
+            "A running copy looks for a due update check every hour and retries a failed one after 1, 2, 4… hours, never longer than a day");
         var defaults = new LibraryState();
-        check(defaults.IncludePrereleases && defaults.CheckUpdatesAutomatically && defaults.LastUpdateCheckUtc == null && defaults.UpdatingTo == "", "Tester updates and the daily check are on by default");
+        check(!defaults.IncludePrereleases && defaults.CheckUpdatesAutomatically && defaults.LastUpdateCheckUtc == null && defaults.UpdatingTo == "", "Stable updates and the daily check are on by default; tester prereleases are opt-in");
+        var oldDefault = JsonSerializer.Deserialize<LibraryState>("{\"IncludePrereleases\":true}"u8)!;
+        check(oldDefault.UpdateChannelVersion == 0 && MainWindow.MoveToStableChannel(oldDefault) && !oldDefault.IncludePrereleases &&
+            oldDefault.UpdateChannelVersion == MainWindow.CurrentUpdateChannelVersion && !MainWindow.MoveToStableChannel(oldDefault),
+            "A library saved on the old tester default moves to stable releases once, and says so once");
+        var optedIn = new LibraryState { IncludePrereleases = true, UpdateChannelVersion = MainWindow.CurrentUpdateChannelVersion };
+        check(!MainWindow.MoveToStableChannel(optedIn) && optedIn.IncludePrereleases, "A tester channel chosen after the move is kept");
+        var alreadyStable = JsonSerializer.Deserialize<LibraryState>("{\"IncludePrereleases\":false}"u8)!;
+        check(!MainWindow.MoveToStableChannel(alreadyStable) && !alreadyStable.IncludePrereleases && alreadyStable.UpdateChannelVersion == MainWindow.CurrentUpdateChannelVersion,
+            "A library already on stable releases is marked without a notice");
 
         var work = Path.Combine(root, "portable-update"); Directory.CreateDirectory(work);
         var copy = CopyFolder(work, "ok");
@@ -85,7 +98,7 @@ internal static class FeatureChecks083
         var zip = PortableZip(("LootDrop.exe", NewExe), ("LootDrop-Data/README.txt", "x"u8.ToArray()));
         var setup = "fake installer"u8.ToArray();
         object Asset(string name, byte[] bytes) => new { name, state = "uploaded", size = bytes.Length, digest = "sha256:" + Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant(), browser_download_url = "https://github.com/" + UpdateService.Repository + "/releases/download/v9.0.0/" + name };
-        var json = JsonSerializer.SerializeToUtf8Bytes(new[] { new { tag_name = "v9.0.0", prerelease = true, draft = false, html_url = UpdateService.ReleasesUrl + "/tag/v9.0.0", body = "Synthetic notes.", assets = new[] { Asset("LootDrop-v2-9.0.0-Setup.exe", setup), Asset("LootDrop-v2-9.0.0-Portable-win-x64.zip", zip) }.Concat(TestSigning.Assets("v9.0.0", TestSigning.SumsFor(("LootDrop-v2-9.0.0-Setup.exe", Hex(setup)), ("LootDrop-v2-9.0.0-Portable-win-x64.zip", Hex(zip))))).ToArray() } });
+        var json = JsonSerializer.SerializeToUtf8Bytes(new[] { new { tag_name = "v9.0.0", prerelease = false, draft = false, html_url = UpdateService.ReleasesUrl + "/tag/v9.0.0", body = "Synthetic notes.", assets = new[] { Asset("LootDrop-v2-9.0.0-Setup.exe", setup), Asset("LootDrop-v2-9.0.0-Portable-win-x64.zip", zip) }.Concat(TestSigning.Assets("v9.0.0", TestSigning.SumsFor(("LootDrop-v2-9.0.0-Setup.exe", Hex(setup)), ("LootDrop-v2-9.0.0-Portable-win-x64.zip", Hex(zip))))).ToArray() } });
         var requests = new List<string>();
         var client = new HttpClient(new Handler(r =>
         {
@@ -135,7 +148,8 @@ internal static class FeatureChecks083
         window = Open("update-installed", true, out library, out folder, started);
         TestSigning.Wait(window.CheckForUpdatesAsync()); Settle();
         TestSigning.Wait(Install(window)); Settle();
-        check(started.Count == 1 && started[0].FileName.EndsWith("LootDrop-v2-9.0.0-Setup.exe") && started[0].ArgumentList.SequenceEqual(MainWindow.InstallerArguments) && File.ReadAllBytes(started[0].FileName).SequenceEqual(setup) && File.ReadAllBytes(Path.Combine(folder, "LootDrop.exe")).SequenceEqual(OldExe), "The installed copy runs the verified installer with the fixed switches and never touches program files itself");
+        check(started.Count == 1 && started[0].FileName.EndsWith("LootDrop-v2-9.0.0-Setup.exe") && started[0].ArgumentList.SequenceEqual(MainWindow.InstallerArguments.Concat(new[] { "--dir", Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)) })) && File.ReadAllBytes(started[0].FileName).SequenceEqual(setup) && File.ReadAllBytes(Path.Combine(folder, "LootDrop.exe")).SequenceEqual(OldExe), "The installed copy runs the verified installer with the fixed switches and its own folder, and never touches program files itself");
+        check(SetupOptions.Parse(started[0].ArgumentList.ToArray()) is { Silent: true, Relaunch: true } options && options.Folder == Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)), "Setup reads the updater's folder, so it updates this copy even without an Installed apps entry");
         window.AllowExit(); window.Close(); Settle();
 
         // After the restart
@@ -165,7 +179,7 @@ internal static class FeatureChecks083
 
         // An unsigned release is shown but can't be installed from inside LootDrop.
         var unsignedName = "LootDrop-v2-9.0.1-Setup.exe";
-        var unsignedJson = JsonSerializer.SerializeToUtf8Bytes(new[] { new { tag_name = "v9.0.1", prerelease = true, draft = false, html_url = UpdateService.ReleasesUrl + "/tag/v9.0.1", body = "Synthetic notes.",
+        var unsignedJson = JsonSerializer.SerializeToUtf8Bytes(new[] { new { tag_name = "v9.0.1", prerelease = false, draft = false, html_url = UpdateService.ReleasesUrl + "/tag/v9.0.1", body = "Synthetic notes.",
             assets = new[] { new { name = unsignedName, state = "uploaded", size = setup.Length, digest = "sha256:" + Hex(setup), browser_download_url = "https://github.com/" + UpdateService.Repository + "/releases/download/v9.0.1/" + unsignedName } } } });
         var unsignedRequests = 0;
         var unsignedClient = new HttpClient(new Handler(r => { if (!r.RequestUri!.AbsolutePath.Contains("/releases/download/")) return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(unsignedJson) }; unsignedRequests++; return new HttpResponseMessage(HttpStatusCode.NotFound); }));

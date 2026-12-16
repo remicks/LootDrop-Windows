@@ -197,7 +197,7 @@ public partial class MainWindow
         try
         {
             Directory.CreateDirectory(ProblemReporter.Directory);
-            Process.Start(new ProcessStartInfo("explorer.exe") { ArgumentList = { ProblemReporter.Directory }, UseShellExecute = false });
+            Process.Start(new ProcessStartInfo("explorer.exe") { ArgumentList = { ProblemReporter.Directory }, UseShellExecute = false })?.Dispose();
         }
         catch (Exception ex) { ProblemReportsText.Text = "Could not open the folder: " + ex.Message; }
     }
@@ -324,7 +324,14 @@ public partial class MainWindow
         RememberFiltersCheck.IsChecked = selectedPlatforms.Count > 0 || selectedStores.Count > 0 || rememberFiltersOnLaunch;
         MinimizeToTrayCheck.IsChecked = choices.MinimizeToTray;
         CloseToTrayCheck.IsChecked = choices.CloseToTray;
-        if (_backgroundWork) StartWithWindowsCheck.IsChecked = choices.StartWithWindows;
+        if (_backgroundWork)
+        {
+            // The wizard's box says "with Windows, in the tray" (0.8.5 always registered --tray), so turning it on registers a tray
+            // start at sign-in without turning on Start in tray, which would also hide every launch from the Start menu.
+            startupInTrayFromWizard = choices.StartWithWindows;
+            try { StartWithWindowsCheck.IsChecked = choices.StartWithWindows; }
+            finally { startupInTrayFromWizard = false; }
+        }
         NotifyNewOffersCheck.IsChecked = choices.NotifyNewOffers;
         AutoRefreshBox.SelectedIndex = Math.Max(0, Array.IndexOf(RefreshIntervals, choices.RefreshMinutes));
         setupCompleted = true;

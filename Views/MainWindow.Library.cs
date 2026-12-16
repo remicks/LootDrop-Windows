@@ -141,6 +141,18 @@ public partial class MainWindow
     }
     private LibraryRestoreUndo? libraryUndo;
 
+    /// <summary>
+    /// Undo swaps back only the exact library a restore wrote, so any later save (a filter click, a refresh, an update check) ends it.
+    /// The copy from before the restore stays in Restore backup.
+    /// </summary>
+    private void LibraryChangedSinceRestore()
+    {
+        if (libraryUndo == null) return;
+        libraryUndo = null;
+        UndoLibraryRestoreButton.IsEnabled = false;
+        LibraryTransferStatus.Text = "Undo restore is no longer available because the library has changed since. The copy from before the restore is still in Restore backup.";
+    }
+
     private void UndoLibraryRestore_Click(object? sender, RoutedEventArgs e)
     {
         if (libraryUndo is not { } undo || !StartLibraryOperation()) return;
@@ -173,7 +185,7 @@ public partial class MainWindow
         ApplyRecoveredLibrary(result.State);
         libraryUndo = result.Undo;
         UndoLibraryRestoreButton.IsEnabled = libraryUndo != null;
-        LibraryTransferStatus.Text = libraryUndo == null ? "Collection and named themes restored. Refresh before opening any claim link." : "Collection and named themes restored. Undo restore is available until the library changes.";
+        LibraryTransferStatus.Text = libraryUndo == null ? "Collection and named themes restored. Refresh before opening any claim link." : "Collection and named themes restored. Undo restore is available until the library next changes (a filter, a refresh or a setting).";
     }
 
     private void ApplyRecoveredLibrary(LibraryState state)

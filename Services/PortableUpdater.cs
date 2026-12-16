@@ -83,7 +83,9 @@ public static class PortableUpdater
         if (!File.Exists(previous)) return false;
         var failed = Path.Combine(folder, "LootDrop.exe.failed-" + Guid.NewGuid().ToString("N"));
         if (File.Exists(exe)) File.Move(exe, failed);
-        File.Move(previous, exe);
+        // If the previous version can't be moved back, keep the new one rather than leave the folder without LootDrop.exe.
+        try { File.Move(previous, exe); }
+        catch { if (File.Exists(failed) && !File.Exists(exe)) File.Move(failed, exe); throw; }
         try { File.Delete(failed); } catch (Exception) { }
         return true;
     }

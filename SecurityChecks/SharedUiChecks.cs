@@ -41,7 +41,7 @@ internal static class SharedUiChecks
         var library = new LocalLibraryService(Path.Combine(root, "shared-ui-single"));
         library.Save(new LibraryState
         {
-            ThemeName = "Gold", IncludePrereleases = false,
+            ThemeName = "Gold", IncludePrereleases = true, UpdateChannelVersion = MainWindow.CurrentUpdateChannelVersion,
             LastUpdateCheckUtc = new DateTime(2026, 1, 2, 3, 4, 5, DateTimeKind.Utc),
             CustomThemes = new() { new CustomThemeRecord { Name = "Keep me", Hex = "#123456", BasePreset = "Purple" } }
         });
@@ -59,8 +59,8 @@ internal static class SharedUiChecks
         check(categories.Take(5).SequenceEqual(new[] { "General", "Window & tray", "Appearance", "Updates", "Help & About" }), "Common Settings order is exact");
         check(window.FindControl<TextBlock>("InstalledVersionText")!.Text!.Contains("Current version:") &&
             window.FindControl<TextBlock>("InstalledVersionText")!.Text!.Contains("Unpacked") &&
-            window.FindControl<TextBlock>("ChannelStatusText")!.Text!.Contains("Stable releases only") &&
-            !window.FindControl<TextBlock>("LastCheckedText")!.Text!.EndsWith("not yet"), "Current copy, channel and saved check time are distinct");
+            window.FindControl<TextBlock>("ChannelStatusText")!.Text!.Contains("Tester releases included") &&
+            !window.FindControl<TextBlock>("LastCheckedText")!.Text!.EndsWith("not yet"), "Current copy, a tester channel chosen after the stable move, and saved check time are distinct");
         check(MainWindow.CopyKind(true, false) == "Installed" && MainWindow.CopyKind(false, true) == "Portable", "Installed and portable copy labels remain distinct");
         check(MainWindow.RedactedDiagnostics(new Version(0, 8, 6), false, true, false) ==
             "LootDrop Windows 0.8.6\nCopy type: Portable\nUpdate channel: Stable releases only",
@@ -139,7 +139,7 @@ internal static class SharedUiChecks
         window.Show(); Settle();
         typeof(MainWindow).GetMethod("RestoreAppearanceDefaults", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(window, null);
         check(library.Load().ThemeName == "Purple" && library.Load().CustomThemes.Single().Name == "Keep me" &&
-            library.Load().StartInTray && !library.Load().IncludePrereleases, "Restore appearance defaults preserves saved themes, startup and update preferences");
+            library.Load().StartInTray && library.Load().IncludePrereleases, "Restore appearance defaults preserves saved themes, startup and update preferences");
         check(AutomationProperties.GetName(window.FindControl<TextBox>("CustomHexBox")!) == "Accent HEX code" &&
             AutomationProperties.GetName(window.FindControl<Slider>("RedSlider")!) == "Preview red channel", "Custom color controls expose screen reader names");
         window.AllowExit(); window.Close(); Settle();

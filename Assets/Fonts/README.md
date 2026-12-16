@@ -30,7 +30,7 @@ Five further families use ten unmodified static TTF files (3,610,000 bytes), plu
 - IBM Plex Sans: IBM/plex at 2e90fe366fdc27c12682db13e5aa20ded3d90908, packages/plex-sans/fonts/complete/ttf, Regular + SemiBold and packages/plex-sans/LICENSE.txt (copied as IBMPlexSans-OFL.txt).
 - Atkinson Hyperlegible: google/fonts at 06bfe0d62a98375cb09c942fa18e68bd32cff057, ofl/atkinsonhyperlegible, Regular + Bold and OFL.txt.
 
-Full source mappings: provenance-0.7.14.json. These public repository paths are metadata, not runtime requests. Below are SHA-256 hashes of the exact added assets.
+Full source mappings: provenance-0.7.14.json, and family-font-provenance.json for the shared font families bundled since 0.8.8. Both stay in the repository and are not embedded in LootDrop.exe. These public repository paths are metadata, not runtime requests. Below are SHA-256 hashes of the exact added assets.
 5a3b0c8cc8ca545155150b4512a1fa248298df121c50d6557e651e61fbdab92f  AtkinsonHyperlegible-Bold.ttf
 f32d22b3908fcad2c86a74000614ec22e6a7f66ea7e867e616026a27aebdc143  AtkinsonHyperlegible-OFL.txt
 7fb917c89019896d0b52ee84b7cbb3304c18cb90b19a62f5e32712bd23e97669  AtkinsonHyperlegible-Regular.ttf

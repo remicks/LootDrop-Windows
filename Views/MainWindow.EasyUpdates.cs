@@ -22,7 +22,16 @@ namespace LootDrop.Views;
 public partial class MainWindow
 {
     public static readonly TimeSpan AutomaticCheckInterval = TimeSpan.FromHours(20);
-    private bool includePrereleases = true;
+    /// <summary>How often a running LootDrop (in the tray too) looks whether the quiet daily check is due.</summary>
+    public static readonly TimeSpan AutomaticCheckPoll = TimeSpan.FromHours(1);
+    private readonly DispatcherTimer _updateCheckTimer = new() { Interval = AutomaticCheckPoll };
+    private bool lastCheckSucceeded;
+    private int quietCheckFailures;
+    private DateTime? lastQuietFailureUtc;
+    private bool includePrereleases;
+    /// <summary>The <see cref="LibraryState.UpdateChannelVersion"/> this version writes: the saved channel is the user's own choice.</summary>
+    public const int CurrentUpdateChannelVersion = 1;
+    private bool channelMovedToStable;
     private bool checkUpdatesAutomatically = true;
     private DateTime? lastUpdateCheckUtc;
     private string updatingFrom = "", updatingTo = "";
@@ -38,8 +47,22 @@ public partial class MainWindow
     /// <summary>The last update announcement, for the isolated interface checks.</summary>
     public string? LastUpdateNotice { get; private set; }
 
+    /// <summary>
+    /// Once per library: a library saved while tester prereleases were the default can't tell that default from a choice, so it moves
+    /// to stable releases. Returns true when it was on the tester channel, so LootDrop can say so. Later choices are kept.
+    /// </summary>
+    public static bool MoveToStableChannel(LibraryState state)
+    {
+        if (state.UpdateChannelVersion >= CurrentUpdateChannelVersion) return false;
+        var moved = state.IncludePrereleases;
+        state.IncludePrereleases = false;
+        state.UpdateChannelVersion = CurrentUpdateChannelVersion;
+        return moved;
+    }
+
     private void LoadUpdateOptions(LibraryState state)
     {
+        channelMovedToStable = MoveToStableChannel(state);
         includePrereleases = state.IncludePrereleases;
         checkUpdatesAutomatically = state.CheckUpdatesAutomatically;
         lastUpdateCheckUtc = state.LastUpdateCheckUtc;
@@ -49,6 +72,7 @@ public partial class MainWindow
     private void StoreUpdateOptions(LibraryState state)
     {
         state.IncludePrereleases = includePrereleases;
+        state.UpdateChannelVersion = CurrentUpdateChannelVersion;
         state.CheckUpdatesAutomatically = checkUpdatesAutomatically;
         state.LastUpdateCheckUtc = lastUpdateCheckUtc;
         state.UpdatingFrom = updatingFrom; state.UpdatingTo = updatingTo;
@@ -57,6 +81,14 @@ public partial class MainWindow
     /// <summary>True when the quiet daily check is due.</summary>
     public static bool AutomaticCheckDue(bool enabled, DateTime? lastUtc, DateTime nowUtc) =>
         enabled && (lastUtc is not { } last || last > nowUtc || nowUtc - last >= AutomaticCheckInterval);
+
+    /// <summary>The wait after <paramref name="failures"/> quiet checks failed in a row: 1, 2, 4, 8 and 16 hours, then the daily interval.</summary>
+    public static TimeSpan AutomaticRetryDelay(int failures) =>
+        failures <= 0 ? TimeSpan.Zero : TimeSpan.FromHours(Math.Min(AutomaticCheckInterval.TotalHours, Math.Pow(2, Math.Min(failures, 10) - 1)));
+
+    /// <summary>True when no retry wait is pending after failed quiet checks (a clock change never blocks a retry).</summary>
+    public static bool AutomaticRetryDue(int failures, DateTime? lastFailureUtc, DateTime nowUtc) =>
+        failures <= 0 || lastFailureUtc is not { } failed || failed > nowUtc || nowUtc - failed >= AutomaticRetryDelay(failures);
 
     private void InitializeEasyUpdates()
     {
@@ -77,12 +109,22 @@ public partial class MainWindow
         };
         if (_backgroundWork && !IsInstalledCopy) PortableUpdater.CleanUp(AppFolder);
         ReportFinishedUpdate();
-        if (_backgroundWork) { var data = _library.DataDirectory; _ = Task.Run(() => DeleteDownloadedUpdates(data)); }
-        Opened += (_, _) =>
+        if (channelMovedToStable)
         {
-            if (_backgroundWork && AutomaticCheckDue(checkUpdatesAutomatically, lastUpdateCheckUtc, DateTime.UtcNow))
-                DispatcherTimer.RunOnce(() => _ = CheckForUpdatesQuietlyAsync(), TimeSpan.FromSeconds(20));
-        };
+            // Said once: the move is saved now, so the next start doesn't repeat it.
+            UpdateChannelNotice.IsVisible = UpdateChannelMovedText.IsVisible = true;
+            SaveLibrary();
+        }
+        if (_backgroundWork) { var data = _library.DataDirectory; _ = Task.Run(() => DeleteDownloadedUpdates(data)); }
+        if (_backgroundWork)
+        {
+            // Shortly after startup (also when LootDrop starts in the tray), then hourly while it runs, so a copy that stays in the
+            // tray for weeks still checks about once a day and a check that failed (offline at sign-in) is retried with backoff.
+            DispatcherTimer.RunOnce(() => _ = CheckForUpdatesQuietlyAsync(), TimeSpan.FromSeconds(20));
+            _updateCheckTimer.Tick += (_, _) => _ = CheckForUpdatesQuietlyAsync();
+            _updateCheckTimer.Start();
+            Closed += (_, _) => _updateCheckTimer.Stop();
+        }
         RefreshInstallAvailability();
         RefreshReleaseDetails();
     }
@@ -125,14 +167,19 @@ public partial class MainWindow
 
     private async Task CheckForUpdatesQuietlyAsync()
     {
-        if (_updateWork != null) return;
+        var now = DateTime.UtcNow;
+        if (!_backgroundWork || _updateWork != null || !AutomaticCheckDue(checkUpdatesAutomatically, lastUpdateCheckUtc, now) ||
+            !AutomaticRetryDue(quietCheckFailures, lastQuietFailureUtc, now)) return;
         await CheckForUpdatesAsync();
+        if (lastCheckSucceeded) return;
+        quietCheckFailures++; lastQuietFailureUtc = DateTime.UtcNow;
     }
 
     /// <summary>Called after every check: records it and shows the Update button and announcements.</summary>
     private void UpdateCheckFinished(bool succeeded)
     {
-        if (succeeded) { lastUpdateCheckUtc = DateTime.UtcNow; if (_isReady) SaveLibrary(); }
+        lastCheckSucceeded = succeeded;
+        if (succeeded) { lastUpdateCheckUtc = DateTime.UtcNow; quietCheckFailures = 0; lastQuietFailureUtc = null; if (_isReady) SaveLibrary(); }
         var newer = _availableUpdate != null && UpdateService.IsNewer(_availableUpdate, UpdateService.CurrentVersion) ? _availableUpdate : null;
         NavUpdateButton.IsVisible = newer != null;
         if (newer != null)
@@ -157,6 +204,14 @@ public partial class MainWindow
         }
         catch (Exception) { }
     }
+
+    private void ChannelNoticeOpenUpdates_Click(object? sender, RoutedEventArgs e)
+    {
+        UpdateChannelNotice.IsVisible = false;
+        OpenUpdates();
+    }
+
+    private void ChannelNoticeDismiss_Click(object? sender, RoutedEventArgs e) => UpdateChannelNotice.IsVisible = false;
 
     private void SetUpdateButtonText()
     {
@@ -261,6 +316,9 @@ public partial class MainWindow
                 UpdateStatusText.Text = "Signature and SHA-256 verified. Starting the installer; LootDrop will close and reopen.";
                 start = new ProcessStartInfo(path) { UseShellExecute = true, WorkingDirectory = folder };
                 foreach (var argument in InstallerArguments) start.ArgumentList.Add(argument);
+                // Name this copy's folder, so a copy whose Installed apps entry is gone is updated in place instead of Setup
+                // installing a second copy into its default folder.
+                start.ArgumentList.Add("--dir"); start.ArgumentList.Add(Path.TrimEndingDirectorySeparator(Path.GetFullPath(AppFolder)));
             }
             updatingFrom = UpdateService.CurrentVersionText; updatingTo = release.Version.ToString(3);
             CaptureWindowPlacement(); SaveLibrary();

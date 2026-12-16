@@ -84,6 +84,16 @@ internal static class SuggestionChecks
         reminderSwitch.IsChecked = true;
         Dispatcher.UIThread.RunJobs();
         check(library.Load().NotifyWishlistExpiry, "Wishlist expiration opt-in persists without firing any live notification");
+        var undoField = typeof(MainWindow).GetField("libraryUndo", BindingFlags.NonPublic | BindingFlags.Instance)!;
+        var undoButton = window.FindControl<Button>("UndoLibraryRestoreButton")!;
+        var windowRecovery = new LibraryTransferService(library);
+        undoField.SetValue(window, windowRecovery.ApplyWithUndo(windowRecovery.PreviewExport(export)).Undo);
+        undoButton.IsEnabled = true;
+        check(undoField.GetValue(window) != null, "A restore over an existing library offers Undo");
+        typeof(MainWindow).GetMethod("SaveLibrary", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(window, null);
+        check(undoField.GetValue(window) == null && !undoButton.IsEnabled &&
+              window.FindControl<TextBlock>("LibraryTransferStatus")!.Text!.Contains("Restore backup"),
+            "The next library save ends Undo restore, disables its button and points to Restore backup");
         window.AllowExit();
         window.Close();
     }

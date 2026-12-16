@@ -146,6 +146,8 @@ internal static class InstallerChecks
                 File.ReadAllText(Path.Combine(folder, "user-notes.txt")) == "keep me", "Uninstall removes the program files and keeps files setup didn't install");
             check(install.ExistingFolder() == null && Registry.CurrentUser.OpenSubKey(install.UninstallKey) == null && !install.StartsWithWindows() && !File.Exists(install.StartMenuShortcut),
                 "Uninstall removes the Installed apps entry, start with Windows and shortcuts");
+            check(!Directory.Exists(Path.GetDirectoryName(install.StartMenuShortcut)) && Directory.Exists(install.StartMenuFolder),
+                "Uninstall removes the Degenerate Apps Start menu folder it left empty, and nothing above it");
 
             // Taking over an install made by the old Inno Setup installer.
             var inno = Path.Combine(work, "Inno", "LootDrop");
