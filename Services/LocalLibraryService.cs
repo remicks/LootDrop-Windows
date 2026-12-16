@@ -196,8 +196,12 @@ public sealed class LibraryState
     public bool HideClaimedInDiscover { get; set; }
     // 0.8.2 option: read Steam, Epic, GOG Galaxy and Ubisoft Connect install lists.
     public bool DetectInstalledGames { get; set; } = true;
-    // 0.8.3 update options. LootDrop ships tester prereleases, so that channel is on by default.
-    public bool IncludePrereleases { get; set; } = true;
+    // 0.8.3 update options. Since 1.0.0 is a stable release, tester prereleases are opt-in.
+    public bool IncludePrereleases { get; set; } = false;
+    // 0 (or missing) in libraries saved while tester prereleases were the default: their IncludePrereleases = true may be that
+    // old default rather than a choice, so LootDrop moves them to stable releases once (MainWindow.MoveToStableChannel).
+    // 1 means the saved channel is the user's own choice and is kept.
+    public int UpdateChannelVersion { get; set; }
     public bool CheckUpdatesAutomatically { get; set; } = true;
     public DateTime? LastUpdateCheckUtc { get; set; }
     public string UpdatingFrom { get; set; } = "";

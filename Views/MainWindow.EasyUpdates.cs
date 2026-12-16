@@ -22,7 +22,10 @@ namespace LootDrop.Views;
 public partial class MainWindow
 {
     public static readonly TimeSpan AutomaticCheckInterval = TimeSpan.FromHours(20);
-    private bool includePrereleases = true;
+    private bool includePrereleases;
+    /// <summary>The <see cref="LibraryState.UpdateChannelVersion"/> this version writes: the saved channel is the user's own choice.</summary>
+    public const int CurrentUpdateChannelVersion = 1;
+    private bool channelMovedToStable;
     private bool checkUpdatesAutomatically = true;
     private DateTime? lastUpdateCheckUtc;
     private string updatingFrom = "", updatingTo = "";
@@ -38,8 +41,22 @@ public partial class MainWindow
     /// <summary>The last update announcement, for the isolated interface checks.</summary>
     public string? LastUpdateNotice { get; private set; }
 
+    /// <summary>
+    /// Once per library: a library saved while tester prereleases were the default can't tell that default from a choice, so it moves
+    /// to stable releases. Returns true when it was on the tester channel, so LootDrop can say so. Later choices are kept.
+    /// </summary>
+    public static bool MoveToStableChannel(LibraryState state)
+    {
+        if (state.UpdateChannelVersion >= CurrentUpdateChannelVersion) return false;
+        var moved = state.IncludePrereleases;
+        state.IncludePrereleases = false;
+        state.UpdateChannelVersion = CurrentUpdateChannelVersion;
+        return moved;
+    }
+
     private void LoadUpdateOptions(LibraryState state)
     {
+        channelMovedToStable = MoveToStableChannel(state);
         includePrereleases = state.IncludePrereleases;
         checkUpdatesAutomatically = state.CheckUpdatesAutomatically;
         lastUpdateCheckUtc = state.LastUpdateCheckUtc;
@@ -49,6 +66,7 @@ public partial class MainWindow
     private void StoreUpdateOptions(LibraryState state)
     {
         state.IncludePrereleases = includePrereleases;
+        state.UpdateChannelVersion = CurrentUpdateChannelVersion;
         state.CheckUpdatesAutomatically = checkUpdatesAutomatically;
         state.LastUpdateCheckUtc = lastUpdateCheckUtc;
         state.UpdatingFrom = updatingFrom; state.UpdatingTo = updatingTo;
@@ -77,6 +95,12 @@ public partial class MainWindow
         };
         if (_backgroundWork && !IsInstalledCopy) PortableUpdater.CleanUp(AppFolder);
         ReportFinishedUpdate();
+        if (channelMovedToStable)
+        {
+            // Said once: the move is saved now, so the next start doesn't repeat it.
+            UpdateChannelNotice.IsVisible = UpdateChannelMovedText.IsVisible = true;
+            SaveLibrary();
+        }
         if (_backgroundWork) { var data = _library.DataDirectory; _ = Task.Run(() => DeleteDownloadedUpdates(data)); }
         Opened += (_, _) =>
         {
@@ -157,6 +181,14 @@ public partial class MainWindow
         }
         catch (Exception) { }
     }
+
+    private void ChannelNoticeOpenUpdates_Click(object? sender, RoutedEventArgs e)
+    {
+        UpdateChannelNotice.IsVisible = false;
+        OpenUpdates();
+    }
+
+    private void ChannelNoticeDismiss_Click(object? sender, RoutedEventArgs e) => UpdateChannelNotice.IsVisible = false;
 
     private void SetUpdateButtonText()
     {
