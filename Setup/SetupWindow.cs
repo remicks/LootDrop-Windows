@@ -354,7 +354,8 @@ internal sealed class SetupWindow : Window
             if (!Silent || !updating)
             {
                 install.CreateShortcuts(target, startMenu.IsChecked == true, desktop.IsChecked == true);
-                install.SetStartWithWindows(target, startup.IsChecked == true, registeredTrayMode ?? false);
+                // The box says "in the tray", as 0.8.5 and earlier always registered: a new entry starts in the tray, an existing one keeps its mode.
+                install.SetStartWithWindows(target, startup.IsChecked == true, registeredTrayMode ?? true);
             }
             else
             {
@@ -533,7 +534,7 @@ internal sealed class SetupWindow : Window
             Expect(File.Exists(install.StartMenuShortcut) && Shortcut.TargetOf(install.StartMenuShortcut) is { } link && link.Equals(exe, StringComparison.OrdinalIgnoreCase), "Start menu shortcut is missing or wrong");
             Expect(!File.Exists(install.LegacyStartMenuShortcut) && !File.Exists(install.DesktopShortcut), "Legacy Start link was not migrated or an opt-out desktop link was added");
             using (var run = Registry.CurrentUser.OpenSubKey(install.RunKey))
-                Expect(run?.GetValue(Installation.RunValueName) as string == install.RunCommand(folderPath, inTray: false), "Start with Windows was not set to open normally");
+                Expect(run?.GetValue(Installation.RunValueName) as string == install.RunCommand(folderPath, inTray: true), "Start with Windows was not set to start in the tray, as its box says");
             install.Uninstall(folderPath, Path.Combine(uiTestFolder!, "trash"));
             Expect(!Directory.Exists(folderPath), "Uninstall left the install folder");
             Expect(install.ExistingFolder() == null && Registry.CurrentUser.OpenSubKey(install.UninstallKey) == null, "Uninstall left the Installed apps entry");

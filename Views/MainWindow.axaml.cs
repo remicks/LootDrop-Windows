@@ -51,6 +51,7 @@ public partial class MainWindow : Window
     private bool startWithWindows;
     private bool startInTray;
     private bool registeredStartupTray;
+    private bool startupInTrayFromWizard;
     private bool changingTrayPreferences;
     private bool allowExit;
     private bool trayLaunchHandled;
@@ -832,10 +833,11 @@ public partial class MainWindow : Window
         {
             try
             {
+                var startupTray = newStartInTray || startupInTrayFromWizard;
                 if (_backgroundWork && (newStartWithWindows || startWithWindows))
-                    WindowsStartupService.SetEnabled(newStartWithWindows, newStartInTray);
+                    WindowsStartupService.SetEnabled(newStartWithWindows, startupTray);
                 startWithWindows = newStartWithWindows;
-                registeredStartupTray = newStartWithWindows && newStartInTray;
+                registeredStartupTray = newStartWithWindows && startupTray;
                 startInTray = newStartInTray;
                 UpdateStartupStatus();
             }
