@@ -44,7 +44,7 @@ internal sealed class SetupWindow : Window
     private readonly TextBlock heading = new() { FontSize = 26, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 0, 0, 6), TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock intro = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 18) };
     // Enter presses the main button and Esc cancels, like the dialogs.
-    private readonly Button back = new() { Content = "Back", MinWidth = 90 }, next = new() { Content = "Next", MinWidth = 110, IsDefault = true }, cancel = new() { Content = "Cancel", MinWidth = 90, IsCancel = true };
+    private readonly Button back = new() { Content = "Back", Width = 110, Margin = new Thickness(0) }, next = new() { Content = "Next", Width = 110, Margin = new Thickness(0), IsDefault = true }, cancel = new() { Content = "Cancel", Width = 68, IsCancel = true };
     // Options
     private readonly TextBox folder = new();
     private readonly CheckBox startMenu = new() { Content = "Start menu shortcut", IsChecked = true }, desktop = new() { Content = "Desktop shortcut", IsChecked = true },
@@ -59,6 +59,7 @@ internal sealed class SetupWindow : Window
     private bool installed;
 #if SETUP_TESTS
     private bool silentTest;
+    private bool captureOnly;
     /// <summary>No questions: --silent, or the UI test's quiet-update pass.</summary>
     private bool Silent => options.Silent || silentTest;
 #else
@@ -83,11 +84,23 @@ internal sealed class SetupWindow : Window
             RunKey = TestRoot + @"\Run", StartMenuFolder = Path.Combine(uiTestFolder!, "start"), DesktopFolder = Path.Combine(uiTestFolder!, "desktop")
         } : new Installation();
 #if SETUP_TESTS
-        if (testing) PrepareUiTest();
+        captureOnly = testing && Environment.GetEnvironmentVariable("LOOTDROP_SETUP_CAPTURE_ONLY") == "1";
+        if (captureOnly)
+        {
+            ShowActivated = false;
+            ShowInTaskbar = false;
+            Opacity = 0;
+            Directory.CreateDirectory(uiTestFolder!);
+        }
+        else if (testing) PrepareUiTest();
 #endif
+#if SETUP_TESTS
+        existing = captureOnly ? null : install.ExistingFolder();
+#else
         existing = install.ExistingFolder();
+#endif
         // 780×600 when it fits; on small or zoomed screens the window shrinks to the work area (Opened) and the pages scroll.
-        Title = "LootDrop " + VersionText + " setup"; Width = 780; Height = 600; MinWidth = 560; MinHeight = 380; CanMaximize = false;
+        Title = "LootDrop " + VersionText + " setup"; Width = 760; Height = 600; MinWidth = 640; MinHeight = 480; CanMaximize = false;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         ScrollViewer.SetVerticalScrollBarVisibility(log, ScrollBarVisibility.Auto);
         try { using var icon = AssetLoader.Open(new Uri(SetupApp.ResourceRoot + "Assets/lootdrop-purple.ico")); Icon = new WindowIcon(icon); } catch (Exception) { }
@@ -97,14 +110,20 @@ internal sealed class SetupWindow : Window
 
         folder.Text = Installation.ResolveSetupFolder(options.Folder, existing, testing ? uiTestFolder! : Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
         if (existing != null) { startMenu.IsChecked = install.HasStartMenuShortcut(existing); desktop.IsChecked = install.HasDesktopShortcut(existing); }
+#if SETUP_TESTS
+        startup.IsChecked = !captureOnly && install.StartsWithWindows();
+#else
         startup.IsChecked = install.StartsWithWindows();
+#endif
         pages[Page.Welcome] = Welcome(); pages[Page.Options] = Options(); pages[Page.Installing] = Installing(); pages[Page.Done] = Done();
         foreach (var p in pages.Values) host.Children.Add(p);
 
         next.Classes.Add("selected"); cancel.Classes.Add("quiet");
-        var buttons = new DockPanel { Margin = new Thickness(0, 16, 0, 0), LastChildFill = false };
-        DockPanel.SetDock(cancel, Dock.Left); DockPanel.SetDock(next, Dock.Right); DockPanel.SetDock(back, Dock.Right);
-        buttons.Children.Add(cancel); buttons.Children.Add(next); buttons.Children.Add(back);
+        back.BorderBrush = Brush("BorderBrush"); back.BorderThickness = new Thickness(1);
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Children = { back, next } };
+        var buttons = new Grid { Margin = new Thickness(0, 16, 0, 0) };
+        cancel.HorizontalAlignment = HorizontalAlignment.Left;
+        buttons.Children.Add(cancel); buttons.Children.Add(actions);
         back.Click += (_, _) => Go(page - 1);
         next.Click += async (_, _) => await NextAsync();
         cancel.Click += (_, _) => { work?.Cancel(); if (page != Page.Installing) Close(); };
@@ -121,7 +140,8 @@ internal sealed class SetupWindow : Window
         Opened += (_, _) => FitToWorkArea();
         Go(Page.Welcome);
 #if SETUP_TESTS
-        if (testing) Opened += async (_, _) => await RunUiTestAsync();
+        if (captureOnly) Opened += async (_, _) => await CapturePagesAsync();
+        else if (testing) Opened += async (_, _) => await RunUiTestAsync();
         else
 #endif
         if (options.Silent) Opened += async (_, _) => await RunSilentAsync();
@@ -135,6 +155,7 @@ internal sealed class SetupWindow : Window
         var area = screen.WorkingArea;
         double maxWidth = area.Width / scale, maxHeight = area.Height / scale;
         if (Width <= maxWidth && Height <= maxHeight) return;
+        MinWidth = Math.Min(MinWidth, maxWidth); MinHeight = Math.Min(MinHeight, maxHeight);
         Width = Math.Min(Width, maxWidth); Height = Math.Min(Height, maxHeight);
         Position = new PixelPoint(area.X + (int)Math.Max(0, (area.Width - Width * scale) / 2), area.Y + (int)Math.Max(0, (area.Height - Height * scale) / 2));
     }
@@ -158,7 +179,7 @@ internal sealed class SetupWindow : Window
         } });
         DockPanel.SetDock(maker, Dock.Bottom); panel.Children.Add(maker);
         var stack = new StackPanel();
-        stack.Children.Add(new TextBlock { Text = "LOOTDROP", FontSize = 30, FontWeight = FontWeight.Black, Foreground = Brush("TextAccentBrush") });
+        stack.Children.Add(new TextBlock { Text = "LOOTDROP", FontSize = 26, FontWeight = FontWeight.SemiBold, Foreground = Brush("TextAccentBrush") });
         stack.Children.Add(new TextBlock { Text = "YOUR FREE GAME RADAR", FontSize = 10, Foreground = Brush("MutedTextBrush"), Margin = new Thickness(2, 2, 0, 24) });
         try
         {
@@ -169,7 +190,7 @@ internal sealed class SetupWindow : Window
         catch (Exception) { }
         stack.Children.Add(new TextBlock { Text = "Version " + VersionText + "\nInstalls for this Windows user.\nNo administrator rights needed.", FontSize = 11, LineHeight = 17, Margin = new Thickness(2, 22, 0, 0), Foreground = Brush("MutedTextBrush") });
         panel.Children.Add(stack);
-        return new Border { Width = 220, Padding = new Thickness(22, 28, 18, 22), BorderThickness = new Thickness(0, 0, 1, 0), Background = Brush("SidebarBrush"), BorderBrush = Brush("BorderBrush"), Child = panel };
+        return new Border { Width = 210, Padding = new Thickness(22, 28, 18, 22), BorderThickness = new Thickness(0, 0, 1, 0), Background = Brush("SidebarBrush"), BorderBrush = Brush("BorderBrush"), Child = panel };
     }
 
     private Control Welcome()
@@ -400,7 +421,11 @@ internal sealed class SetupWindow : Window
     /// <remarks>When the update fails with --relaunch, LootDrop is reopened anyway and setup stays open on the Done page with the reason.</remarks>
     private async Task RunSilentAsync()
     {
+#if SETUP_TESTS
+        startup.IsChecked = !captureOnly && install.StartsWithWindows();
+#else
         startup.IsChecked = install.StartsWithWindows();
+#endif
         var text = (folder.Text ?? "").Trim();
         if (!Installation.IsSafeTarget(text) || !Installation.IsEmptyOrExistingInstall(Path.GetFullPath(text)))
         {
@@ -485,6 +510,39 @@ internal sealed class SetupWindow : Window
         // Inno always made a Start menu shortcut; the desktop one was opt-in.
         Shortcut.Create(install.LegacyStartMenuShortcut, Path.Combine(old, Installation.ExeName), old, "LootDrop");
         return old;
+    }
+
+    private async Task CapturePagesAsync()
+    {
+        try
+        {
+            // Visual fixture only: no invocation of InstallAsync, no real installer state.
+            folder.Text = @"C:\Users\Example\AppData\Local\Degenerate Apps\LootDrop";
+            foreach (var (page, file) in new[] { (Page.Welcome, "01-Welcome"), (Page.Options, "02-Options"), (Page.Installing, "03-Installing"), (Page.Done, "04-Done") })
+            {
+                if (page == Page.Installing) { bar.Value = 65; status.Text = "Adding shortcuts and the Installed apps entry."; log.Text = "Unpacking LootDrop.\nCopying program files.\nAdding shortcuts and the Installed apps entry."; }
+                if (page == Page.Done) { installed = true; doneText.Text = "LootDrop is installed. Your collection and settings stay on this Windows account."; }
+                Go(page);
+                await Task.Delay(160);
+                if (page == Page.Options)
+                {
+                    ((Control)Content!).UpdateLayout();
+                    var left = back.TranslatePoint(default, (Visual)Content!)!.Value.X;
+                    var right = next.TranslatePoint(default, (Visual)Content!)!.Value.X;
+                    var expectedRight = ((Control)Content!).Bounds.Width - 30;
+                    if (Math.Abs(right + next.Bounds.Width - expectedRight) > 1.5 || Math.Abs(back.Bounds.Width - 110) > 1.5 || Math.Abs(next.Bounds.Width - 110) > 1.5 || Math.Abs(right - left - 118) > 1.5)
+                        throw new InvalidOperationException($"Unexpected footer widths {back.Bounds.Width}, {next.Bounds.Width}; left {left}, right start {right}, expected right edge {expectedRight}.");
+                }
+                Snap(file);
+            }
+            ExitCode = 0;
+        }
+        catch (Exception ex)
+        {
+            File.WriteAllText(Path.Combine(uiTestFolder!, "preview-failure.txt"), ex.ToString());
+            ExitCode = 1;
+        }
+        finally { Close(); }
     }
 
     private void Snap(string name)
