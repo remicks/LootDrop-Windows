@@ -11,6 +11,12 @@ if (-not $IsWindows -or $env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONME
 $registration = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\LootDrop'
 $oldRegistration = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{ED3AB605-01BD-4EE3-8BDD-5BEE14226B1F}_is1'
 $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+function Read-StartupValue {
+    $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Software\Microsoft\Windows\CurrentVersion\Run', $false)
+    if ($null -eq $key) { return $null }
+    try { $key.GetValue('LootDrop', $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames) }
+    finally { $key.Dispose() }
+}
 $oldVersion = '1.0.2'
 $oldName = "LootDrop-v2-$oldVersion-Setup.exe"
 $oldSha = '617DD058C4104028C48440C7D02D38EEE8AD58985F98A98FF1D01D082876E325'
@@ -22,7 +28,7 @@ $legacyStart = Join-Path ([Environment]::GetFolderPath('Programs')) 'LootDrop.ln
 $desktop = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'LootDrop.lnk'
 $unexpected = @($registration,$oldRegistration,$data,$start,$legacyStart,$desktop)
 if (@($unexpected | Where-Object { Test-Path -LiteralPath $_ }).Count -ne 0 -or
-    (Get-ItemPropertyValue -LiteralPath $runKey -Name LootDrop -ErrorAction SilentlyContinue) -or
+    $null -ne (Read-StartupValue) -or
     @(Get-Process LootDrop -ErrorAction SilentlyContinue).Count -ne 0) { throw 'Refusing a runner with preexisting LootDrop state.' }
 [void](New-Item -ItemType Directory -Path $root)
 $oldSetup = Join-Path $root $oldName
@@ -76,7 +82,7 @@ function ExactQuiet([string]$dir, [string]$ver) {
 }
 $missing = Join-Path $root 'missing'
 Invoke-Setup $Setup (ExactQuiet $missing $oldVersion) 1603 $true
-if ((Test-Path -LiteralPath $missing) -or (Test-Path -LiteralPath $registration)) { throw 'Quiet setup created missing install/registration.' }
+if ((Test-Path -LiteralPath $missing) -or (Test-Path -LiteralPath $registration) -or $null -ne (Read-StartupValue)) { throw 'Quiet setup created missing install/registration/startup.' }
 Invoke-Setup $oldSetup @('--silent','--dir',$target) 0 $false
 $exe = Join-Path $target 'LootDrop.exe'
 $manifest = Join-Path $target '.lootdrop-files.json'
@@ -93,7 +99,9 @@ $cache = Join-Path $data 'Cache'
 $cached = Join-Path $cache 'fixture.json'
 Set-Content -LiteralPath $cached -Value '{"fixture":"preserve cache"}' -NoNewline
 $startup = '"' + $exe + '" --tray'
+if (-not (Test-Path -LiteralPath $runKey)) { [void](New-Item -Path $runKey -Force) }
 Set-ItemProperty -LiteralPath $runKey -Name LootDrop -Value $startup
+if ((Read-StartupValue) -cne $startup) { throw 'Startup fixture was not established.' }
 $preserved = @{}
 foreach ($file in @($manifest,$start,$desktop,$settings,$cached)) { $preserved[$file] = Hash $file }
 $registryBefore = RegistrySnapshot
@@ -113,7 +121,7 @@ if ((Hash $exe) -cne $expectedHash -or (VersionOf $exe) -cne "$NewVersion.0" -or
     (Get-ItemPropertyValue -LiteralPath $registration -Name DisplayVersion) -cne $NewVersion -or
     (RegistrySnapshot) -cne $registryBefore -or (Test-Path -LiteralPath $oldRegistration) -or
     (@((Get-ChildItem -LiteralPath (Split-Path -Parent $registration)).PSChildName | Sort-Object) -join "|") -cne $uninstallNames -or
-    (Get-ItemPropertyValue -LiteralPath $runKey -Name LootDrop) -cne $startup -or
+    (Read-StartupValue) -cne $startup -or
     (Test-Path -LiteralPath $legacyStart) -or @(Get-ChildItem -LiteralPath $target -Filter '*quiet*').Count -ne 0) {
     throw 'Quiet update did not preserve registration, launcher or file boundaries.'
 }
