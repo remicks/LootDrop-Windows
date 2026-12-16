@@ -148,7 +148,8 @@ internal static class FeatureChecks083
         window = Open("update-installed", true, out library, out folder, started);
         TestSigning.Wait(window.CheckForUpdatesAsync()); Settle();
         TestSigning.Wait(Install(window)); Settle();
-        check(started.Count == 1 && started[0].FileName.EndsWith("LootDrop-v2-9.0.0-Setup.exe") && started[0].ArgumentList.SequenceEqual(MainWindow.InstallerArguments) && File.ReadAllBytes(started[0].FileName).SequenceEqual(setup) && File.ReadAllBytes(Path.Combine(folder, "LootDrop.exe")).SequenceEqual(OldExe), "The installed copy runs the verified installer with the fixed switches and never touches program files itself");
+        check(started.Count == 1 && started[0].FileName.EndsWith("LootDrop-v2-9.0.0-Setup.exe") && started[0].ArgumentList.SequenceEqual(MainWindow.InstallerArguments.Concat(new[] { "--dir", Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)) })) && File.ReadAllBytes(started[0].FileName).SequenceEqual(setup) && File.ReadAllBytes(Path.Combine(folder, "LootDrop.exe")).SequenceEqual(OldExe), "The installed copy runs the verified installer with the fixed switches and its own folder, and never touches program files itself");
+        check(SetupOptions.Parse(started[0].ArgumentList.ToArray()) is { Silent: true, Relaunch: true } options && options.Folder == Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)), "Setup reads the updater's folder, so it updates this copy even without an Installed apps entry");
         window.AllowExit(); window.Close(); Settle();
 
         // After the restart

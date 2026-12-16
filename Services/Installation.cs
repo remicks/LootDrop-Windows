@@ -339,6 +339,14 @@ public sealed class Installation
         { return false; }
     }
 
+    /// <summary>Removes a "Degenerate Apps" folder that uninstall left empty. A sibling app keeps it non-empty, so it stays.</summary>
+    private static void RemoveEmptySuiteFolder(string? path)
+    {
+        if (path == null || !Path.GetFileName(path).Equals(SuiteFolderName, StringComparison.OrdinalIgnoreCase)) return;
+        try { if (Directory.Exists(path) && CheckPlainPath(path) && !Directory.EnumerateFileSystemEntries(path).Any()) Directory.Delete(path); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+    }
+
     private static bool CheckPlainPath(string path)
     {
         var ancestors = new Stack<string>();
@@ -416,6 +424,8 @@ public sealed class Installation
         try { if (!Directory.EnumerateFileSystemEntries(folder).Any()) Directory.Delete(folder); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         foreach (var link in new[] { StartMenuShortcut, LegacyStartMenuShortcut, DesktopShortcut })
             try { DeleteOwnedShortcut(link, folder); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        RemoveEmptySuiteFolder(Path.GetDirectoryName(folder));
+        RemoveEmptySuiteFolder(Path.GetDirectoryName(StartMenuShortcut));
         using (var run = Registry.CurrentUser.OpenSubKey(RunKey, true))
             if (run?.GetValue(RunValueName) is string command && command.Contains(root, StringComparison.OrdinalIgnoreCase)) run.DeleteValue(RunValueName, false);
         if (IsInnoInstall(folder) || RegisteredFolder(InnoUninstallKey) == null) Registry.CurrentUser.DeleteSubKeyTree(InnoUninstallKey, false);

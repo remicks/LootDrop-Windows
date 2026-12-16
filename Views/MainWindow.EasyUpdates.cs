@@ -316,6 +316,9 @@ public partial class MainWindow
                 UpdateStatusText.Text = "Signature and SHA-256 verified. Starting the installer; LootDrop will close and reopen.";
                 start = new ProcessStartInfo(path) { UseShellExecute = true, WorkingDirectory = folder };
                 foreach (var argument in InstallerArguments) start.ArgumentList.Add(argument);
+                // Name this copy's folder, so a copy whose Installed apps entry is gone is updated in place instead of Setup
+                // installing a second copy into its default folder.
+                start.ArgumentList.Add("--dir"); start.ArgumentList.Add(Path.TrimEndingDirectorySeparator(Path.GetFullPath(AppFolder)));
             }
             updatingFrom = UpdateService.CurrentVersionText; updatingTo = release.Version.ToString(3);
             CaptureWindowPlacement(); SaveLibrary();
