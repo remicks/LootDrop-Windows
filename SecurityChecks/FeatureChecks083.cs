@@ -33,6 +33,10 @@ internal static class FeatureChecks083
     {
         var now = new DateTime(2026, 12, 3, 18, 45, 0, DateTimeKind.Utc);
         check(MainWindow.AutomaticCheckDue(true, null, now) && !MainWindow.AutomaticCheckDue(true, now.AddHours(-3), now) && MainWindow.AutomaticCheckDue(true, now.AddHours(-21), now) && !MainWindow.AutomaticCheckDue(false, null, now) && MainWindow.AutomaticCheckDue(true, now.AddDays(2), now), "The quiet update check runs about once a day, only when on, and isn't stuck by a clock change");
+        check(MainWindow.AutomaticCheckPoll <= TimeSpan.FromHours(1) && MainWindow.AutomaticRetryDue(0, null, now) && !MainWindow.AutomaticRetryDue(1, now.AddMinutes(-30), now) &&
+            MainWindow.AutomaticRetryDue(1, now.AddHours(-1), now) && !MainWindow.AutomaticRetryDue(3, now.AddHours(-3), now) && MainWindow.AutomaticRetryDue(3, now.AddHours(-4), now) &&
+            MainWindow.AutomaticRetryDelay(50) == MainWindow.AutomaticCheckInterval && MainWindow.AutomaticRetryDue(2, now.AddHours(5), now),
+            "A running copy looks for a due update check every hour and retries a failed one after 1, 2, 4… hours, never longer than a day");
         var defaults = new LibraryState();
         check(!defaults.IncludePrereleases && defaults.CheckUpdatesAutomatically && defaults.LastUpdateCheckUtc == null && defaults.UpdatingTo == "", "Stable updates and the daily check are on by default; tester prereleases are opt-in");
         var oldDefault = JsonSerializer.Deserialize<LibraryState>("{\"IncludePrereleases\":true}"u8)!;
