@@ -311,6 +311,7 @@ public partial class MainWindow : Window
             };
             StoreWindowOptions(state); StoreFeatureOptions(state); StoreGameInfoOptions(state); StorePlayOptions(state); StoreUpdateOptions(state);
             _library.Save(state);
+            LibraryChangedSinceRestore();
             return true;
         }
         catch (Exception ex)
