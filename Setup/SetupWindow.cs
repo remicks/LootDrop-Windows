@@ -119,7 +119,8 @@ internal sealed class SetupWindow : Window
         foreach (var p in pages.Values) host.Children.Add(p);
 
         next.Classes.Add("selected"); cancel.Classes.Add("quiet");
-        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center, Children = { back, next } };
+        back.BorderBrush = Brush("BorderBrush"); back.BorderThickness = new Thickness(1);
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Children = { back, next } };
         var buttons = new Grid { Margin = new Thickness(0, 16, 0, 0) };
         cancel.HorizontalAlignment = HorizontalAlignment.Left;
         buttons.Children.Add(cancel); buttons.Children.Add(actions);
@@ -528,8 +529,9 @@ internal sealed class SetupWindow : Window
                     ((Control)Content!).UpdateLayout();
                     var left = back.TranslatePoint(default, (Visual)Content!)!.Value.X;
                     var right = next.TranslatePoint(default, (Visual)Content!)!.Value.X;
-                    if (Math.Abs(back.Bounds.Width - 110) > 1.5 || Math.Abs(next.Bounds.Width - 110) > 1.5 || Math.Abs(right - left - 118) > 1.5)
-                        throw new InvalidOperationException($"Unexpected footer widths {back.Bounds.Width}, {next.Bounds.Width}; left {left}, right {right}.");
+                    var expectedRight = ((Control)Content!).Bounds.Width - 30;
+                    if (Math.Abs(right + next.Bounds.Width - expectedRight) > 1.5 || Math.Abs(back.Bounds.Width - 110) > 1.5 || Math.Abs(next.Bounds.Width - 110) > 1.5 || Math.Abs(right - left - 118) > 1.5)
+                        throw new InvalidOperationException($"Unexpected footer widths {back.Bounds.Width}, {next.Bounds.Width}; left {left}, right start {right}, expected right edge {expectedRight}.");
                 }
                 Snap(file);
             }
