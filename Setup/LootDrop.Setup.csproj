@@ -4,7 +4,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
     <!-- Must match LootDrop.csproj; Build-Tester-Releases.ps1 and the checks refuse a mismatch. -->
-    <Version>1.0.2</Version><Company>Degenerates Inc.</Company><Authors>Degenerates Inc.</Authors>
+    <Version>1.0.3</Version><Company>Degenerates Inc.</Company><Authors>Degenerates Inc.</Authors>
     <AssemblyName>LootDrop-Setup</AssemblyName><RootNamespace>LootDrop.Setup</RootNamespace>
     <Product>LootDrop Setup</Product><Description>Installs LootDrop for the current Windows user</Description>
     <Nullable>enable</Nullable><ImplicitUsings>disable</ImplicitUsings>
@@ -23,7 +23,10 @@
   <ItemGroup>
     <!-- Same look and install logic as the app: linked from LootDrop, never copied. -->
     <Compile Include="..\Services\Installation.cs" Link="Shared\Installation.cs" />
+    <Compile Include="..\Services\QuietUpdateOnly.cs" Link="Shared\QuietUpdateOnly.cs" />
+    <Compile Include="..\Services\SingleInstance.cs" Link="Shared\SingleInstance.cs" />
     <Compile Include="..\Services\SetupOptions.cs" Link="Shared\SetupOptions.cs" />
+    <Compile Include="..\Services\SuiteAppearanceCatalog.cs" Link="Shared\SuiteAppearanceCatalog.cs" />
     <Compile Include="..\Services\ThemeCatalog.cs" Link="Shared\ThemeCatalog.cs" />
     <AvaloniaXaml Include="..\Styles\Controls.axaml" Link="Styles\Controls.axaml" />
     <AvaloniaXaml Include="..\Styles\Interface.axaml" Link="Styles\Interface.axaml" />

@@ -1,0 +1,5 @@
+/Assets/Fonts/** -text
+/Assets/SuiteBackgrounds/** -text
+/Services/SuiteAppearanceCatalog.cs -text
+/Services/SuiteAppearanceCatalog.json -text
+/Assets/Fonts/*.txt -whitespace

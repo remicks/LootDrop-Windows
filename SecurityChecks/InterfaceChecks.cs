@@ -22,25 +22,30 @@ internal static class InterfaceChecks
         void Settle(){Dispatcher.UIThread.RunJobs();AvaloniaHeadlessPlatform.ForceRenderTimerTick();}
         void Save(string name){if(!screenshots)return;using var frame=window.CaptureRenderedFrame();frame!.Save(Path.Combine(output,name+".png"),new Avalonia.Media.Imaging.PngBitmapEncoderOptions());}
         var chooser=window.FindControl<ComboBox>("FontChoiceBox")!;
-        check(FontCatalog.Choices.Select(c => c.Name).SequenceEqual(new[] { "Barlow", "Rajdhani", "Atkinson Hyperlegible", "Lato", "Poppins", "Hind", "PT Sans", "Oxygen", "Outfit", "Sora", "IBM Plex Sans", "Source Sans 3", "Montserrat", "Space Grotesk", "Windows system font", "Inter" }) && FontCatalog.Resolve("unknown").Key == "outfit", "Shared fonts are ordered before Windows system and existing Inter; Outfit remains the default");
+        check(FontCatalog.Choices.Select(c => c.Name).SequenceEqual(SuiteAppearance.SuiteAppearanceCatalog.BundledFonts.Concat(SuiteAppearance.SuiteAppearanceCatalog.WindowsFonts)) && FontCatalog.Resolve("unknown").Key == "outfit",
+            "Exactly twenty-six shared font choices are ordered identically and Outfit remains the default");
         foreach(var choice in FontCatalog.Choices)
         {
-            if (choice.LicenseStem != null) foreach(var weight in new[]{FontWeight.Normal,FontWeight.SemiBold})
+            if (choice.LicenseStem != null) foreach(var weight in FontCatalog.IsDisplayFont(choice.Name) ? new[]{FontWeight.Normal} : new[]{FontWeight.Normal,FontWeight.SemiBold})
             {
                 var face=new Typeface(choice.Family,FontStyle.Normal,weight).GlyphTypeface;
                 Console.WriteLine($"FONT {choice.Key}: requested {weight}, actual {face.FamilyName} / {face.Weight}");
                 check((face.FamilyName==choice.FamilyName || face.FamilyName.StartsWith(choice.FamilyName+" ",StringComparison.Ordinal)) && face.GlyphCount>100,$"{choice.Name}: real bundled {weight} glyphs resolve without installed fonts");
                 check(weight==FontWeight.Normal ? face.Weight==FontWeight.Normal : face.Weight>=FontWeight.SemiBold,$"{choice.Name}: requested weight uses the intended static face");
             }
+            var savedBeforePreview = library.Load().AppFontKey;
             chooser.SelectedItem=choice;Settle();
-            check(library.Load().AppFontKey==choice.Key && window.FontFamily.Name==choice.FamilyName,$"{choice.Name}: selection applies immediately and persists");
+            check(library.Load().AppFontKey == savedBeforePreview && window.FontFamily.Name.StartsWith(choice.FamilyName, StringComparison.Ordinal), $"{choice.Name}: live font preview does not persist");
+            window.FindControl<Button>("SaveFontPreviewButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); Settle();
+            check(library.Load().AppFontKey==choice.Key && window.FontFamily.Name.StartsWith(choice.FamilyName, StringComparison.Ordinal),$"{choice.Name}: selection persists only after Save font");
             window.FindControl<Button>("NavWishlist")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Settle();
             var list=window.FindControl<ItemsControl>("OffersList")!;
             var buttons=list.GetLogicalDescendants().OfType<Button>().Where(b=>b.Content as string=="Details").ToArray();
             check(buttons.Length==2 && Math.Abs(buttons[0].TranslatePoint(default,window)!.Value.Y-buttons[1].TranslatePoint(default,window)!.Value.Y)<1,$"{choice.Name}: short and wrapped titles leave card actions aligned");
             Save("Font-"+choice.Key+"-Cards");
         }
-        chooser.SelectedItem=FontCatalog.Resolve("outfit");
+        chooser.SelectedItem=FontCatalog.Resolve("outfit"); Settle();
+        window.FindControl<Button>("SaveFontPreviewButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); Settle();
         window.FindControl<Button>("NavSettings")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Settle();
         var submenu=window.FindControl<StackPanel>("SettingsSubmenu")!;
         check(submenu.IsVisible && submenu.Children.OfType<Button>().Count()==7,"Settings branches into seven named categories");

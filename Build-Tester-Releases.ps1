@@ -101,6 +101,12 @@ if ($Target -in @('All','Installer')) {
     if ($LASTEXITCODE -ne 0) { throw 'Setup publish failed.' }
     $setupExe = Join-Path $release $setupName
     Copy-Item -LiteralPath (Join-Path $setupPublish 'LootDrop-Setup.exe') -Destination $setupExe
+    if ($env:GITHUB_ACTIONS -eq 'true') {
+        $quietResult = & (Join-Path $PSScriptRoot '.github/scripts/test-quiet-update-release.ps1') -Setup $setupExe -ExpectedApp (Join-Path $publish 'LootDrop.exe') -NewVersion $version
+        if (-not ($quietResult -is [string] -and $quietResult.StartsWith('PASS: production packaged Setup'))) { throw 'Quiet update fixture produced no PASS result.' }
+        Write-Host $quietResult
+        $validation.Add($quietResult)
+    }
     # The shipped setup has no --ui-test or --payload. A test build of the same setup and payload (-p:SetupTests=true) runs the UI test
     # and is never released.
     $setupTestPublish = Join-Path $run 'setup-test-publish'

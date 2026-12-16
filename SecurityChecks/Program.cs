@@ -17,12 +17,24 @@ void Throws(Action action, string name)
     try { action(); } catch (Exception ex) when (ex is IOException or InvalidDataException) { Check(true, name); return; }
     throw new Exception("FAILED: " + name);
 }
+if (args.Contains("--quiet-update-fixtures"))
+{
+    if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
+    QuietUpdateChecks.Run(Check, Path.Combine(AppContext.BaseDirectory, "quiet-update-" + Guid.NewGuid().ToString("N")));
+    Console.WriteLine($"Completed {checks} quiet update checks without registry writes.");
+    return;
+}
 if (args.Contains("--suite-layout"))
 {
     if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
     UpdateChecks.RunStableTransition(Check);
     SuiteLayoutChecks.Run(Check, Path.Combine(AppContext.BaseDirectory, "suite-layout-" + Guid.NewGuid().ToString("N")));
     Console.WriteLine($"Completed {checks} per-user layout and ShellLink checks without registry writes.");
+    return;
+}
+if (args.Contains("--suite-appearance-visuals"))
+{
+    SuiteAppearancePreviewChecks.Capture(Check, Path.Combine(AppContext.BaseDirectory, "suite-appearance-visuals"));
     return;
 }
 if (args.Contains("--shared-ui"))
@@ -144,7 +156,11 @@ FeatureChecks082.RunCore(Check, temp);
 FeatureChecks083.RunCore(Check, temp);
 await UpdateChecks.RunCore(Check, temp);
 InstallerChecks.RunCore(Check, temp);
-if (OperatingSystem.IsWindows()) SuiteLayoutChecks.Run(Check, Path.Combine(temp, "suite-layout"));
+if (OperatingSystem.IsWindows())
+{
+    SuiteLayoutChecks.Run(Check, Path.Combine(temp, "suite-layout"));
+    QuietUpdateChecks.Run(Check, Path.Combine(temp, "quiet-update"));
+}
 ThemeChecks.Run(Check, temp, args.Contains("--theme-screenshots"));
 // All fixtures are under this harness's own build directory; no real app data is used.
 Console.WriteLine($"Completed {checks} security regression checks. No app launched, real links fetched, or startup registry changed.");

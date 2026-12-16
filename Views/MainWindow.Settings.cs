@@ -15,6 +15,7 @@ namespace LootDrop.Views;
 public partial class MainWindow
 {
     private string _fontKey = "outfit";
+    private string? fontDraft;
     private string _settingsCategory = "general";
     private bool _updatingFont, _updatingCategory;
     private static readonly string[] SettingsCategories = { "general", "startup", "appearance", "updates", "about", "library", "activity" };
@@ -28,21 +29,46 @@ public partial class MainWindow
         FontLicenseText.Text = string.Join("\n\n", FontCatalog.Choices.Where(c => c.LicenseStem != null).Select(choice => {
             using var stream = AssetLoader.Open(new Uri("avares://LootDrop/Assets/Fonts/" + choice.LicenseStem + "-OFL.txt"));
             using var reader = new StreamReader(stream); return choice.Name + "\n" + reader.ReadToEnd(); }));
-        FontAvailabilityText.Text = $"{FontCatalog.Choices.Count(c => c.Key is not ("system" or "inter"))} shared fonts, plus the Windows system font and Inter. Changes apply instantly and stay on this computer.";
+        FontAvailabilityText.Text = "20 offline typefaces and six Windows font choices. Preview changes instantly, then Save or Discard.";
         ApplyAppFont();
         SelectSettingsCategory("general");
     }
     private void FontChoice_Changed(object? sender, SelectionChangedEventArgs e)
     {
         if (!_isReady || _updatingFont || FontChoiceBox.SelectedItem is not AppFontChoice choice) return;
-        _fontKey = choice.Key;
-        ApplyAppFont();
-        SaveLibrary();
+        fontDraft = choice.Key == _fontKey ? null : choice.Key;
+        RenderFont(choice);
+        SaveFontPreviewButton.IsEnabled = DiscardFontPreviewButton.IsEnabled = fontDraft != null;
+        FontPreviewStatus.Text = fontDraft == null ? "Saved font" : $"Previewing {choice.Name}. Save or discard.";
     }
+
+    private void SaveFontPreview_Click(object? sender, RoutedEventArgs e)
+    {
+        if (fontDraft == null) return;
+        var previous = _fontKey;
+        _fontKey = fontDraft;
+        if (SaveLibrary()) { ApplyAppFont(); FontPreviewStatus.Text = "Font saved."; }
+        else { _fontKey = previous; FontPreviewStatus.Text = "Could not save the font. The preview is still available."; }
+    }
+
+    private void DiscardFontPreview_Click(object? sender, RoutedEventArgs e) => ApplyAppFont();
+
     private void ApplyAppFont()
     {
         var choice = FontCatalog.Resolve(_fontKey);
         _fontKey = choice.Key;
+        fontDraft = null;
+        var updating = _updatingFont;
+        _updatingFont = true;
+        try { FontChoiceBox.SelectedItem = choice; }
+        finally { _updatingFont = updating; }
+        SaveFontPreviewButton.IsEnabled = DiscardFontPreviewButton.IsEnabled = false;
+        FontPreviewStatus.Text = "Saved font";
+        RenderFont(choice);
+    }
+
+    private void RenderFont(AppFontChoice choice)
+    {
         FontFamily = choice.Family;
         if (Application.Current != null) Application.Current.Resources["InterfaceFont"] = choice.Family;
         FontDescriptionText.Text = choice.Description + (choice.LicenseStem == null ? ". Nothing is installed in Windows." : ". Embedded in LootDrop; nothing is installed in Windows.");

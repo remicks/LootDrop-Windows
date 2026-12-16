@@ -700,6 +700,8 @@
                             <ComboBox.ItemTemplate><DataTemplate x:DataType="services:AppFontChoice"><TextBlock Text="{Binding Name}" FontFamily="{Binding Family}" FontSize="16"/></DataTemplate></ComboBox.ItemTemplate>
                         </ComboBox>
                         <Border Background="{DynamicResource InputBrush}" Padding="16" CornerRadius="12"><StackPanel Spacing="8"><TextBlock x:Name="FontPreviewText" Text="Your next great game awaits." FontSize="22" FontWeight="SemiBold" TextWrapping="Wrap"/><TextBlock Text="Explore · Collect · Play   0123456789" Classes="muted" TextWrapping="Wrap"/></StackPanel></Border>
+                        <WrapPanel><Button x:Name="SaveFontPreviewButton" Content="Save font" Click="SaveFontPreview_Click" IsEnabled="False"/><Button x:Name="DiscardFontPreviewButton" Content="Discard font preview" Click="DiscardFontPreview_Click" IsEnabled="False"/></WrapPanel>
+                        <TextBlock x:Name="FontPreviewStatus" Classes="muted" AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap"/>
                         <TextBlock x:Name="FontDescriptionText" Classes="muted" TextWrapping="Wrap"/>
                         <Button Content="Themes &amp; app icons →" Tag="themes" Click="Navigation_Click" HorizontalAlignment="Left"/>
                     </StackPanel></Border>
@@ -886,136 +888,16 @@
                     <Border Background="{DynamicResource PanelBrush}" CornerRadius="10" Padding="18">
                         <StackPanel Spacing="12">
                             <TextBlock Text="PRESET THEMES" FontWeight="Bold" Foreground="{DynamicResource AccentBrightBrush}"/>
+                            <ComboBox x:Name="ThemeModeBox" SelectedIndex="0" SelectionChanged="ThemeMode_Changed" AutomationProperties.Name="Theme light or dark mode">
+                                <ComboBoxItem Content="Preset preferred"/><ComboBoxItem Content="Dark"/><ComboBoxItem Content="Light"/>
+                            </ComboBox>
                             <WrapPanel>
-                                <Button Content="● Midnight Purple" Tag="Purple" Click="ThemePreset_Click"/>
-                                <Button Content="● Electric Blue" Tag="Blue" Click="ThemePreset_Click"/>
-                                <Button Content="● Neon Cyan" Tag="Cyan" Click="ThemePreset_Click"/>
-                                <Button Content="● Emerald" Tag="Green" Click="ThemePreset_Click"/>
-                                <Button Content="● Crimson" Tag="Red" Click="ThemePreset_Click"/>
-                                <Button Content="● Sunset Orange" Tag="Orange" Click="ThemePreset_Click"/>
-                                <Button Content="● Hot Pink" Tag="Pink" Click="ThemePreset_Click"/>
-                                <Button Content="● Gold" Tag="Gold" Click="ThemePreset_Click"/>
+                                <Button x:Name="ApplyAccentPreviewButton" Content="Save preview" IsEnabled="False" Click="ApplyAccentPreview_Click"/>
+                                <Button x:Name="DiscardAccentPreviewButton" Content="Discard preview" IsEnabled="False" Click="DiscardAccentPreview_Click"/>
+                                <Button Content="Import palette…" Click="ImportPalette_Click"/>
+                                <Button Content="Export palette…" Click="ExportPalette_Click"/>
                             </WrapPanel>
-                            <TextBlock Text="COLOR COMBINATIONS · DARK / LIGHT / PASTEL / NEON" FontWeight="SemiBold" Foreground="{DynamicResource TextAccentBrush}" Margin="0,14,0,0" TextWrapping="Wrap"/>
-                            <WrapPanel>
-                                <Button Tag="Obsidian Ice" Click="ThemePreset_Click" MinWidth="226" HorizontalContentAlignment="Left">
-                                    <StackPanel Spacing="5">
-                                        <StackPanel Orientation="Horizontal" Spacing="4">
-                                            <Border Width="30" Height="12" CornerRadius="3" Background="#090D14"/>
-                                            <Border Width="30" Height="12" CornerRadius="3" Background="#72DDF7"/>
-                                            <Border Width="30" Height="12" CornerRadius="3" Background="#F0F7FF"/>
-                                        </StackPanel>
-                                        <TextBlock Text="Obsidian Ice" FontWeight="SemiBold"/>
-                                        <TextBlock Text="Dark · charcoal + ice blue" FontSize="10"/>
-                                    </StackPanel>
-                                </Button>
-                                <Button Tag="Crimson Noir" Click="ThemePreset_Click" MinWidth="226" HorizontalContentAlignment="Left">
-                                    <StackPanel Spacing="5">
-                                        <StackPanel Orientation="Horizontal" Spacing="4">
-                                            <Border Width="30" Height="12" CornerRadius="3" Background="#120C12"/>
-                                            <Border Width="30" Height="12" CornerRadius="3" Background="#FF647C"/>
-                                            <Border Width="30" Height="12" CornerRadius="3" Background="#FFF1F5"/>
-                                        </StackPanel>
-                                        <TextBlock Text="Crimson Noir" FontWeight="SemiBold"/>
-                                        <TextBlock Text="Dark · black cherry + rose" FontSize="10"/>
-                                    </StackPanel>
-                                </Button>
-                                <Button Tag="Forest Night" Click="ThemePreset_Click" MinWidth="226" HorizontalContentAlignment="Left">
-                                    <StackPanel Spacing="5">
-                                        <StackPanel Orientation="Horizontal" Spacing="4">
-                                            <Border Width="30" Height="12" CornerRadius="3" Background="#0B1512"/>
-                                            <Border Width="30" Height="12" CornerRadius="3" Background="#68E0B0"/>
-                                            <Border Width="30" Height="12" CornerRadius="3" Background="#EFFCF5"/>
-                                        </StackPanel>
-                                        <TextBlock Text="Forest Night" FontWeight="SemiBold"/>
-                                        <TextBlock Text="Dark · pine + sea glass" FontSize="10"/>
-                                    </StackPanel>
-                                </Button>
-                                <Button Tag="Arctic Day" Click="ThemePreset_Click" MinWidth="226" HorizontalContentAlignment="Left">
-                                    <StackPanel Spacing="5">
-                                        <StackPanel Orientation="Horizontal" Spacing="4">
-                                            <Border Width="30" Height="12" CornerRadius="3" Background="#EFF5FB"/>
-                                            <Border Width="30" Height="12" CornerRadius="3" Background="#1969C9"/>
-                                            <Border Width="30" Height="12" CornerRadius="3" Background="#15263C"/>
-                                        </StackPanel>
-                                        <TextBlock Text="Arctic Day" FontWeight="SemiBold"/>
-                                        <TextBlock Text="Light · cloud + cobalt" FontSize="10"/>
-                                    </StackPanel>
-                                </Button>
-                                <Button Tag="Peach Cream" Click="ThemePreset_Click" MinWidth="226" HorizontalContentAlignment="Left">
-                                    <StackPanel Spacing="5">
-                                        <StackPanel Orientation="Horizontal" Spacing="4">
-                                            <Border Width="30" Height="12" CornerRadius="3" Background="#FFF3E9"/>
-                                            <Border Width="30" Height="12" CornerRadius="3" Background="#AC4C39"/>
-                                            <Border Width="30" Height="12" CornerRadius="3" Background="#3B2926"/>
-                                        </StackPanel>
-                                        <TextBlock Text="Peach Cream" FontWeight="SemiBold"/>
-                                        <TextBlock Text="Light · cream + terracotta" FontSize="10"/>
-                                    </StackPanel>
-                                </Button>
-                                <Button Tag="Lavender Cloud" Click="ThemePreset_Click" MinWidth="226" HorizontalContentAlignment="Left">
-                                    <StackPanel Spacing="5">
-                                        <StackPanel Orientation="Horizontal" Spacing="4">
-                                            <Border Width="30" Height="12" CornerRadius="3" Background="#F3EFFB"/>
-                                            <Border Width="30" Height="12" CornerRadius="3" Background="#7353B6"/>
-                                            <Border Width="30" Height="12" CornerRadius="3" Background="#302742"/>
-                                        </StackPanel>
-                                        <TextBlock Text="Lavender Cloud" FontWeight="SemiBold"/>
-                                        <TextBlock Text="Pastel · lilac + plum" FontSize="10"/>
-                                    </StackPanel>
-                                </Button>
-                                <Button Tag="Mint Sorbet" Click="ThemePreset_Click" MinWidth="226" HorizontalContentAlignment="Left">
-                                    <StackPanel Spacing="5">
-                                        <StackPanel Orientation="Horizontal" Spacing="4">
-                                            <Border Width="30" Height="12" CornerRadius="3" Background="#EDF9F2"/>
-                                            <Border Width="30" Height="12" CornerRadius="3" Background="#23795F"/>
-                                            <Border Width="30" Height="12" CornerRadius="3" Background="#1C382D"/>
-                                        </StackPanel>
-                                        <TextBlock Text="Mint Sorbet" FontWeight="SemiBold"/>
-                                        <TextBlock Text="Pastel · mint + evergreen" FontSize="10"/>
-                                    </StackPanel>
-                                </Button>
-                                <Button Tag="Rosewater" Click="ThemePreset_Click" MinWidth="226" HorizontalContentAlignment="Left">
-                                    <StackPanel Spacing="5">
-                                        <StackPanel Orientation="Horizontal" Spacing="4">
-                                            <Border Width="30" Height="12" CornerRadius="3" Background="#FDF0F6"/>
-                                            <Border Width="30" Height="12" CornerRadius="3" Background="#A24D76"/>
-                                            <Border Width="30" Height="12" CornerRadius="3" Background="#412536"/>
-                                        </StackPanel>
-                                        <TextBlock Text="Rosewater" FontWeight="SemiBold"/>
-                                        <TextBlock Text="Pastel · blush + mulberry" FontSize="10"/>
-                                    </StackPanel>
-                                </Button>
-                                <Button Tag="Cyber Lime" Click="ThemePreset_Click" MinWidth="226" HorizontalContentAlignment="Left">
-                                    <StackPanel Spacing="5">
-                                        <StackPanel Orientation="Horizontal" Spacing="4">
-                                            <Border Width="30" Height="12" CornerRadius="3" Background="#10130C"/>
-                                            <Border Width="30" Height="12" CornerRadius="3" Background="#CAFF42"/>
-                                            <Border Width="30" Height="12" CornerRadius="3" Background="#F3FFE4"/>
-                                        </StackPanel>
-                                        <TextBlock Text="Cyber Lime" FontWeight="SemiBold"/>
-                                        <TextBlock Text="Neon · graphite + acid lime" FontSize="10"/>
-                                    </StackPanel>
-                                </Button>
-                                <Button Tag="Neon Arcade" Click="ThemePreset_Click" MinWidth="226" HorizontalContentAlignment="Left">
-                                    <StackPanel Spacing="5">
-                                        <StackPanel Orientation="Horizontal" Spacing="4">
-                                            <Border Width="30" Height="12" CornerRadius="3" Background="#110D20"/>
-                                            <Border Width="30" Height="12" CornerRadius="3" Background="#FF5CE1"/>
-                                            <Border Width="30" Height="12" CornerRadius="3" Background="#FFF0FF"/>
-                                        </StackPanel>
-                                        <TextBlock Text="Neon Arcade" FontWeight="SemiBold"/>
-                                        <TextBlock Text="Neon · midnight violet + hot pink" FontSize="10"/>
-                                    </StackPanel>
-                                </Button>
-                            </WrapPanel>
-                            <TextBlock Text="Six new palettes" FontWeight="SemiBold" Margin="0,12,0,4"/>
-                            <WrapPanel>                                <Button Tag="Midnight Slate" Click="ThemePreset_Click" MinWidth="226" HorizontalContentAlignment="Left"><StackPanel Spacing="5"><StackPanel Orientation="Horizontal" Spacing="4"><Border Width="30" Height="12" CornerRadius="3" Background="#10141D"/><Border Width="30" Height="12" CornerRadius="3" Background="#91B4F8"/><Border Width="30" Height="12" CornerRadius="3" Background="#F0F4FC"/></StackPanel><TextBlock Text="Midnight Slate" FontWeight="SemiBold"/><TextBlock Text="Dark · slate blue + cool silver" FontSize="10" TextWrapping="Wrap" MaxWidth="200"/></StackPanel></Button>
-                                <Button Tag="Amber Terminal" Click="ThemePreset_Click" MinWidth="226" HorizontalContentAlignment="Left"><StackPanel Spacing="5"><StackPanel Orientation="Horizontal" Spacing="4"><Border Width="30" Height="12" CornerRadius="3" Background="#17130F"/><Border Width="30" Height="12" CornerRadius="3" Background="#FFC46B"/><Border Width="30" Height="12" CornerRadius="3" Background="#FFF5E5"/></StackPanel><TextBlock Text="Amber Terminal" FontWeight="SemiBold"/><TextBlock Text="Dark · warm charcoal + amber" FontSize="10" TextWrapping="Wrap" MaxWidth="200"/></StackPanel></Button>
-                                <Button Tag="Deep Ocean" Click="ThemePreset_Click" MinWidth="226" HorizontalContentAlignment="Left"><StackPanel Spacing="5"><StackPanel Orientation="Horizontal" Spacing="4"><Border Width="30" Height="12" CornerRadius="3" Background="#08171D"/><Border Width="30" Height="12" CornerRadius="3" Background="#50DFD1"/><Border Width="30" Height="12" CornerRadius="3" Background="#E9FAFF"/></StackPanel><TextBlock Text="Deep Ocean" FontWeight="SemiBold"/><TextBlock Text="Dark · ocean blue + sea glass" FontSize="10" TextWrapping="Wrap" MaxWidth="200"/></StackPanel></Button>
-                                <Button Tag="Paper Ink" Click="ThemePreset_Click" MinWidth="226" HorizontalContentAlignment="Left"><StackPanel Spacing="5"><StackPanel Orientation="Horizontal" Spacing="4"><Border Width="30" Height="12" CornerRadius="3" Background="#F4F1EA"/><Border Width="30" Height="12" CornerRadius="3" Background="#42617F"/><Border Width="30" Height="12" CornerRadius="3" Background="#242B35"/></StackPanel><TextBlock Text="Paper Ink" FontWeight="SemiBold"/><TextBlock Text="Light · warm paper + blue ink" FontSize="10" TextWrapping="Wrap" MaxWidth="200"/></StackPanel></Button>
-                                <Button Tag="Periwinkle Dawn" Click="ThemePreset_Click" MinWidth="226" HorizontalContentAlignment="Left"><StackPanel Spacing="5"><StackPanel Orientation="Horizontal" Spacing="4"><Border Width="30" Height="12" CornerRadius="3" Background="#EDF1FE"/><Border Width="30" Height="12" CornerRadius="3" Background="#4F5CB3"/><Border Width="30" Height="12" CornerRadius="3" Background="#26304D"/></StackPanel><TextBlock Text="Periwinkle Dawn" FontWeight="SemiBold"/><TextBlock Text="Pastel · airy blue + periwinkle" FontSize="10" TextWrapping="Wrap" MaxWidth="200"/></StackPanel></Button>
-                                <Button Tag="Neon Voltage" Click="ThemePreset_Click" MinWidth="226" HorizontalContentAlignment="Left"><StackPanel Spacing="5"><StackPanel Orientation="Horizontal" Spacing="4"><Border Width="30" Height="12" CornerRadius="3" Background="#0B1113"/><Border Width="30" Height="12" CornerRadius="3" Background="#E6FF57"/><Border Width="30" Height="12" CornerRadius="3" Background="#F0FDFF"/></StackPanel><TextBlock Text="Neon Voltage" FontWeight="SemiBold"/><TextBlock Text="Neon · cool graphite + electric yellow" FontSize="10" TextWrapping="Wrap" MaxWidth="200"/></StackPanel></Button></WrapPanel>
+                            <WrapPanel x:Name="SuiteThemeButtons"/>
                             <TextBlock x:Name="ThemeStatusText" Foreground="{DynamicResource MutedTextBrush}" TextWrapping="Wrap"/>
                         </StackPanel>
                     </Border>
@@ -1043,12 +925,7 @@
                             <Slider x:Name="GreenSlider" AutomationProperties.Name="Preview green channel" Minimum="0" Maximum="255" Value="72"/>
                             <TextBlock Text="Blue" Classes="muted"/>
                             <Slider x:Name="BlueSlider" AutomationProperties.Name="Preview blue channel" Minimum="0" Maximum="255" Value="244"/>
-                            <WrapPanel>
-                                <Button x:Name="ApplyAccentPreviewButton" Content="Save accent" IsEnabled="False" Click="ApplyAccentPreview_Click"/>
-                                <Button x:Name="DiscardAccentPreviewButton" Content="Discard preview" IsEnabled="False" Click="DiscardAccentPreview_Click"/>
-                                <Button Content="Import palette…" Click="ImportPalette_Click"/>
-                                <Button Content="Export palette…" Click="ExportPalette_Click"/>
-                            </WrapPanel>
+
                             <TextBlock Text="Palette files contain only the saved accent, not a background, fonts, icons, or other settings." Classes="muted" TextWrapping="Wrap"/>
                             <TextBlock x:Name="PaletteTransferStatus" Classes="muted" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
                             <TextBlock Text="SAVE A NAMED CUSTOM THEME" Foreground="{DynamicResource AccentBrightBrush}" FontWeight="Bold"/>

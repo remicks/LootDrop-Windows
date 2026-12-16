@@ -118,6 +118,7 @@ public partial class MainWindow
             WallpaperDimSlider.Value = defaults.WallpaperDimPercent;
             LowGraphicsCheck.IsChecked = defaults.LowGraphicsMode;
             RendererBox.SelectedIndex = defaults.ForceSoftwareRendering ? 1 : 0;
+            themeMode = defaults.ThemeMode;
             ApplyTheme(defaults.ThemeName, defaults.CustomAccentHex, save: false);
             ApplyBackgroundImage();
         }

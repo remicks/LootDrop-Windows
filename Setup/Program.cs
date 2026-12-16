@@ -17,6 +17,9 @@ internal static class Program
     public static int Main(string[] args)
     {
         if (!OperatingSystem.IsWindows()) return 1603; // Installation.ExitFailed
+        if (QuietUpdateOnly.Requested(args))
+            return QuietUpdateOnly.Run(args, ReleaseVersion.Normalize(typeof(Program).Assembly.GetName().Version!),
+                () => typeof(Program).Assembly.GetManifestResourceStream("LootDrop-app.zip"));
         var options = SetupOptions.Parse(args);
 #if SETUP_TESTS
         // Test build only: the UI test empties its folder first, so it refuses a folder that holds anything it didn't make.

@@ -3,7 +3,7 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
-    <Version>1.0.2</Version><Company>Degenerates Inc.</Company><Authors>Degenerates Inc.</Authors>
+    <Version>1.0.3</Version><Company>Degenerates Inc.</Company><Authors>Degenerates Inc.</Authors>
     <NuGetLockFilePath>packages.$(Configuration).lock.json</NuGetLockFilePath>
     <Nullable>enable</Nullable>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
@@ -21,7 +21,7 @@
     <Folder Include="Models\" />
     <!-- Only ICOs and the selected local branding artwork are embedded. -->
     <AvaloniaResource Include="Assets\Fonts\*.ttf" /><AvaloniaResource Include="Assets\Fonts\*-OFL.txt" />
-    <AvaloniaResource Include="Assets\lootdrop-*.ico" /><AvaloniaResource Include="Assets\Branding\degenerates-inc-duo.png" />
+    <AvaloniaResource Include="Assets\SuiteBackgrounds\*.jpg" /><AvaloniaResource Include="Assets\lootdrop-*.ico" /><AvaloniaResource Include="Assets\Branding\degenerates-inc-duo.png" />
   </ItemGroup>
 
   <ItemGroup>

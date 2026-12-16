@@ -1,3 +1,4 @@
+using Avalonia.LogicalTree;
 using Avalonia;
 using System.Reflection;
 using System.Text;
@@ -76,6 +77,10 @@ internal static class SharedUiChecks
         opacity.Value = 85;
         check(library.Load().WindowOpacityPercent == 100, "Dragging Appearance sliders does not write the library per event");
         var before = Accent();
+        window.GetLogicalDescendants().OfType<Button>().Single(b => b.Tag as string == "Paper Ink").RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); Settle();
+        check(Accent() != before && library.Load().ThemeName == "Gold", "Built-in theme renders without persisting during preview");
+        Click("DiscardAccentPreviewButton");
+        check(Accent() == before && library.Load().ThemeName == "Gold", "Discard restores the saved built-in theme");
         var slider = window.FindControl<Slider>("RedSlider")!;
         slider.Value = slider.Value == 50 ? 120 : 50; Settle();
         check(Accent() != before && window.FindControl<Button>("ApplyAccentPreviewButton")!.IsEnabled, "RGB slider previews resources without applying a saved theme");

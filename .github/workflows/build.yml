@@ -64,12 +64,12 @@ jobs:
         shell: pwsh
         run: node --test .github/scripts/announce-release.test.mjs
 
-      - name: Build unsigned release staging files
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Build and validate Windows release staging
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'pull_request'
         shell: pwsh
         run: |
           $version = ([xml](Get-Content LootDrop.csproj -Raw)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
-          if ("v$version" -cne $env:GITHUB_REF_NAME) { throw 'Git tag and project version do not match.' }
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and "v$version" -cne $env:GITHUB_REF_NAME) { throw 'Git tag and project version do not match.' }
           ./Build-Tester-Releases.ps1
           $release = @(Get-ChildItem dist -Directory | ForEach-Object { Join-Path $_.FullName 'release' } | Where-Object { Test-Path $_ -PathType Container })
           if ($release.Count -ne 1) { throw 'Expected exactly one staged release directory.' }

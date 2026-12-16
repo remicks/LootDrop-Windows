@@ -160,6 +160,7 @@ public sealed class LibraryState
     public string AppFontKey { get; set; } = "outfit";
     public string AppIconKey { get; set; } = "theme";
     public string ThemeName { get; set; } = "Purple";
+    public string ThemeMode { get; set; } = "Preferred";
     public string CustomAccentHex { get; set; } = "#A448F4";
     public string CustomThemeBasePreset { get; set; } = "Purple";
     public List<CustomThemeRecord> CustomThemes { get; set; } = new();

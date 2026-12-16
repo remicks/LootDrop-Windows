@@ -347,7 +347,7 @@ public sealed class Installation
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 
-    private static bool CheckPlainPath(string path)
+    internal static bool CheckPlainPath(string path)
     {
         var ancestors = new Stack<string>();
         for (string? item = path; item != null; item = Path.GetDirectoryName(item)) ancestors.Push(item);
