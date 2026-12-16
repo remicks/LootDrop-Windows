@@ -1078,9 +1078,11 @@ public partial class MainWindow : Window
 
     public void ApplySavedIcon()
     {
-        var iconKey = themeName.Equals("Custom", StringComparison.OrdinalIgnoreCase) && TryHex(customAccentHex, out var col)
+        var activeTheme = presetDraft ?? themeName;
+        var activeAccent = accentDraft ?? (activeTheme == "Custom" ? customAccentHex : null);
+        var iconKey = activeAccent != null && TryHex(activeAccent, out var col)
             ? ClosestIcon(col)
-            : ThemePresets.TryGetValue(themeName, out var preset) ? preset.Icon : "purple";
+            : ThemePresets.TryGetValue(activeTheme, out var preset) ? preset.Icon : "purple";
         ApplyResolvedIcon(iconKey);
     }
 
