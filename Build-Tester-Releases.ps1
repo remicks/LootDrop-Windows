@@ -9,7 +9,8 @@
 # note and SHA256SUMS.txt (which lists every other file). Sign-Release.ps1 adds SHA256SUMS.txt.sig.
 [CmdletBinding()]
 param(
-    [ValidateSet('All','Portable','Installer')][string]$Target = 'All'
+    [ValidateSet('All','Portable','Installer')][string]$Target = 'All',
+    [ValidateSet('Legacy','Bridge','Organization')][string]$UpdateFeed
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -26,7 +27,10 @@ if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) { throw '.NET 10 SD
 if (-not (Get-Command git -ErrorAction SilentlyContinue)) { throw 'git is required to archive the committed project.' }
 if (-not (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'packages.Release.lock.json'))) { throw 'Release dependency lock file is required.' }
 # One version source: LootDrop.csproj. Asset names must match UpdateService.ValidAsset and announce-release.mjs.
-$version = ([xml](Get-Content -LiteralPath $project -Raw)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+$appProperties = ([xml](Get-Content -LiteralPath $project -Raw)).Project.PropertyGroup
+$version = $appProperties.Version | Where-Object { $_ } | Select-Object -First 1
+if (-not $UpdateFeed) { $UpdateFeed = $appProperties.LootDropReleaseFeed }
+if ($UpdateFeed -cnotin @('Legacy','Bridge','Organization')) { throw 'A valid packaged update feed is required.' }
 if ($version -notmatch '^[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}$') { throw "LootDrop.csproj Version is missing or unsupported: '$version'" }
 $setupProject = Join-Path $PSScriptRoot 'Setup\LootDrop.Setup.csproj'
 $setupVersion = ([xml](Get-Content -LiteralPath $setupProject -Raw)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
@@ -51,7 +55,7 @@ $validation = [Collections.Generic.List[string]]::new()
 & dotnet restore $project -r win-x64 -p:Configuration=Release --locked-mode --force --no-http-cache
 if ($LASTEXITCODE -ne 0) { throw 'Locked restore / vulnerability audit failed. No release created.' }
 & dotnet publish $project -c Release -r win-x64 --self-contained true --no-restore `
-    -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=false `
+    "-p:LootDropUpdateFeed=$UpdateFeed" -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=false `
     -p:IncludeNativeLibrariesForSelfExtract=true -p:PublishReadyToRun=false `
     -p:PublishTrimmed=false -p:DebugType=none -p:DebugSymbols=false -o $publish
 if ($LASTEXITCODE -ne 0) { throw 'Publish failed.' }
@@ -79,6 +83,13 @@ try {
 $appVersion = (Get-Item -LiteralPath (Join-Path $publish 'LootDrop.exe')).VersionInfo.FileVersion
 if ($appVersion -ne "$version.0") { throw "Published LootDrop.exe is version '$appVersion', not $version." }
 $validation.Add("PASS: app version $appVersion.")
+$feedExit = @{ Legacy = 40; Bridge = 41; Organization = 42 }[$UpdateFeed]
+$probe = Start-Process -FilePath (Join-Path $publish 'LootDrop.exe') -ArgumentList '--report-update-feed' -PassThru -NoNewWindow
+try {
+    if (-not $probe.WaitForExit(20000)) { $probe.Kill($true); throw 'Packaged update feed diagnostic timed out.' }
+    if ($probe.ExitCode -ne $feedExit) { throw "Packaged update feed does not match $UpdateFeed (got exit $($probe.ExitCode))." }
+} finally { $probe.Dispose() }
+$validation.Add("PASS: packaged update feed: $UpdateFeed.")
 $zip = [IO.Compression.ZipFile]::OpenRead($portable)
 try {
     $names = @($zip.Entries | ForEach-Object FullName)
@@ -102,7 +113,7 @@ if ($Target -in @('All','Installer')) {
     $setupExe = Join-Path $release $setupName
     Copy-Item -LiteralPath (Join-Path $setupPublish 'LootDrop-Setup.exe') -Destination $setupExe
     if ($env:GITHUB_ACTIONS -eq 'true') {
-        $quietResult = & (Join-Path $PSScriptRoot '.github/scripts/test-quiet-update-release.ps1') -Setup $setupExe -ExpectedApp (Join-Path $publish 'LootDrop.exe') -NewVersion $version
+        $quietResult = & (Join-Path $PSScriptRoot '.github/scripts/test-quiet-update-release.ps1') -Setup $setupExe -ExpectedApp (Join-Path $publish 'LootDrop.exe') -NewVersion $version -ExpectedFeedExit $feedExit
         if (-not ($quietResult -is [string] -and $quietResult.StartsWith('PASS: production packaged Setup'))) { throw 'Quiet update fixture produced no PASS result.' }
         Write-Host $quietResult
         $validation.Add($quietResult)

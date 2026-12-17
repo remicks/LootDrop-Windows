@@ -43,6 +43,7 @@ public sealed class UpdateService
             "Organization" => UpdateFeedMode.Organization,
             _ => UpdateFeedMode.Legacy
         };
+    internal static UpdateFeedMode PackagedFeed => BuildFeed;
     internal bool IsMigrationBuild => _feed == UpdateFeedMode.Bridge;
     /// <summary>The public key release checksum lists must be signed with. The checks substitute a throwaway key.</summary>
     public string SigningKey { get; init; } = UpdateSignature.PublicKey;

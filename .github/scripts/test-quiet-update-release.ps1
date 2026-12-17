@@ -1,11 +1,11 @@
 #Requires -Version 7.2
 [CmdletBinding()]
 param([Parameter(Mandatory)][string]$Setup, [Parameter(Mandatory)][string]$ExpectedApp,
-      [Parameter(Mandatory)][string]$NewVersion)
+      [Parameter(Mandatory)][string]$NewVersion, [Parameter(Mandatory)][ValidateSet(40,41,42)][int]$ExpectedFeedExit)
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 if (-not $IsWindows -or $env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or
-    $env:GITHUB_REPOSITORY -ne 'remicks/LootDrop-Windows' -or -not $env:RUNNER_TEMP) {
+    $env:GITHUB_REPOSITORY -cnotin @('remicks/LootDrop-Windows','Degenerate-Apps/LootDrop-Windows') -or -not $env:RUNNER_TEMP) {
     throw 'This disposable fixture requires a GitHub-hosted Windows runner in the LootDrop repository.'
 }
 $registration = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\LootDrop'
@@ -17,9 +17,9 @@ function Read-StartupValue {
     try { $key.GetValue('LootDrop', $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames) }
     finally { $key.Dispose() }
 }
-$oldVersion = '1.0.2'
+$oldVersion = '1.0.4'
 $oldName = "LootDrop-v2-$oldVersion-Setup.exe"
-$oldSha = '617DD058C4104028C48440C7D02D38EEE8AD58985F98A98FF1D01D082876E325'
+$oldSha = 'A1C56B40611D03A0BA723FDA0D7BC4A63ADDC446637F658E5593CB5569E5A6C3'
 $root = Join-Path $env:RUNNER_TEMP ('lootdrop-quiet-release-' + [Guid]::NewGuid().ToString('N'))
 $target = Join-Path $root 'Installed LootDrop'
 $data = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'LootDrop'
@@ -98,36 +98,61 @@ $cache = Join-Path $data 'Cache'
 [void](New-Item -ItemType Directory -Path $cache)
 $cached = Join-Path $cache 'fixture.json'
 Set-Content -LiteralPath $cached -Value '{"fixture":"preserve cache"}' -NoNewline
+$sibling = Join-Path $root 'unrelated-user-file.txt'
+Set-Content -LiteralPath $sibling -Value 'Leave untouched' -NoNewline
 $startup = '"' + $exe + '" --tray'
 if (-not (Test-Path -LiteralPath $runKey)) { [void](New-Item -Path $runKey -Force) }
 Set-ItemProperty -LiteralPath $runKey -Name LootDrop -Value $startup
 if ((Read-StartupValue) -cne $startup) { throw 'Startup fixture was not established.' }
 $preserved = @{}
-foreach ($file in @($manifest,$start,$desktop,$settings,$cached)) { $preserved[$file] = Hash $file }
-$registryBefore = RegistrySnapshot
-$uninstallNames = @((Get-ChildItem -LiteralPath (Split-Path -Parent $registration)).PSChildName | Sort-Object) -join "|"
-Invoke-Setup $Setup (ExactQuiet $target '1.0.1') 1603 $true
-Invoke-Setup $Setup (ExactQuiet $missing $oldVersion) 1603 $true
-Invoke-Setup $Setup (@(ExactQuiet $target $oldVersion) + '--relaunch') 1603 $true
-$id = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($data.ToUpperInvariant()))).Substring(0,16)
-$mutex = [Threading.Mutex]::new($false, ('Local\LootDrop-v2-' + $id))
-if (-not $mutex.WaitOne(0)) { $mutex.Dispose(); throw 'Cannot acquire fixture lock.' }
-try { Invoke-Setup $Setup (ExactQuiet $target $oldVersion) 1618 $true } finally { $mutex.ReleaseMutex(); $mutex.Dispose() }
-if ((Hash $exe) -cne $oldHash -or (RegistrySnapshot) -cne $registryBefore -or (Test-Path -LiteralPath $missing)) {
-    throw 'A refused or busy request changed files or registration.'
+foreach ($file in @($manifest,$start,$desktop,$settings,$cached,$sibling)) { $preserved[$file] = Hash $file }
+if ($ExpectedFeedExit -eq 42) {
+    # Exercise the regular installer path (the same InstallAsync as the UI), not --quiet-update-only.
+    # Omit --dir: an existing user's registered location must be selected automatically.
+    foreach ($mutable in @($manifest,$start,$desktop)) { $preserved.Remove($mutable) }
+    Invoke-Setup $Setup @('--silent') 0 $false
+    if ((Hash $exe) -cne $expectedHash -or (VersionOf $exe) -cne "$NewVersion.0" -or
+        (Get-ItemPropertyValue -LiteralPath $registration -Name DisplayVersion) -cne $NewVersion -or
+        (Get-ItemPropertyValue -LiteralPath $registration -Name InstallLocation) -cne $target -or
+        (Read-StartupValue) -cne $startup -or (Test-Path -LiteralPath $oldRegistration) -or
+        -not (Test-Path -LiteralPath $start -PathType Leaf) -or -not (Test-Path -LiteralPath $desktop -PathType Leaf)) {
+        throw 'Regular install-over did not preserve install identity, startup or shortcuts.'
+    }
+} else {
+    $registryBefore = RegistrySnapshot
+    $uninstallNames = @((Get-ChildItem -LiteralPath (Split-Path -Parent $registration)).PSChildName | Sort-Object) -join "|"
+    Invoke-Setup $Setup (ExactQuiet $target '1.0.1') 1603 $true
+    Invoke-Setup $Setup (ExactQuiet $missing $oldVersion) 1603 $true
+    Invoke-Setup $Setup (@(ExactQuiet $target $oldVersion) + '--relaunch') 1603 $true
+    $id = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($data.ToUpperInvariant()))).Substring(0,16)
+    $mutex = [Threading.Mutex]::new($false, ('Local\LootDrop-v2-' + $id))
+    if (-not $mutex.WaitOne(0)) { $mutex.Dispose(); throw 'Cannot acquire fixture lock.' }
+    try { Invoke-Setup $Setup (ExactQuiet $target $oldVersion) 1618 $true } finally { $mutex.ReleaseMutex(); $mutex.Dispose() }
+    if ((Hash $exe) -cne $oldHash -or (RegistrySnapshot) -cne $registryBefore -or (Test-Path -LiteralPath $missing)) {
+        throw 'A refused or busy request changed files or registration.'
+    }
+    Invoke-Setup $Setup (ExactQuiet $target $oldVersion) 0 $true
+    if ((Hash $exe) -cne $expectedHash -or (VersionOf $exe) -cne "$NewVersion.0" -or
+        (Get-ItemPropertyValue -LiteralPath $registration -Name DisplayVersion) -cne $NewVersion -or
+        (RegistrySnapshot) -cne $registryBefore -or (Test-Path -LiteralPath $oldRegistration) -or
+        (@((Get-ChildItem -LiteralPath (Split-Path -Parent $registration)).PSChildName | Sort-Object) -join "|") -cne $uninstallNames -or
+        (Read-StartupValue) -cne $startup -or
+        (Test-Path -LiteralPath $legacyStart) -or @(Get-ChildItem -LiteralPath $target -Filter '*quiet*').Count -ne 0) {
+        throw 'Quiet update did not preserve registration, launcher or file boundaries.'
+    }
+    foreach ($entry in $preserved.GetEnumerator()) {
+        if ((Hash $entry.Key) -cne $entry.Value) { throw "Quiet update changed preserved fixture: $($entry.Key)" }
+    }
+    Invoke-Setup $Setup (ExactQuiet $target $oldVersion) 1603 $true
+    if ((Hash $exe) -cne $expectedHash) { throw 'Stale replay changed the installed executable.' }
 }
-Invoke-Setup $Setup (ExactQuiet $target $oldVersion) 0 $true
-if ((Hash $exe) -cne $expectedHash -or (VersionOf $exe) -cne "$NewVersion.0" -or
-    (Get-ItemPropertyValue -LiteralPath $registration -Name DisplayVersion) -cne $NewVersion -or
-    (RegistrySnapshot) -cne $registryBefore -or (Test-Path -LiteralPath $oldRegistration) -or
-    (@((Get-ChildItem -LiteralPath (Split-Path -Parent $registration)).PSChildName | Sort-Object) -join "|") -cne $uninstallNames -or
-    (Read-StartupValue) -cne $startup -or
-    (Test-Path -LiteralPath $legacyStart) -or @(Get-ChildItem -LiteralPath $target -Filter '*quiet*').Count -ne 0) {
-    throw 'Quiet update did not preserve registration, launcher or file boundaries.'
-}
+$probe = Start-Process -FilePath $exe -ArgumentList '--report-update-feed' -PassThru -NoNewWindow
+try {
+    if (-not $probe.WaitForExit(20000)) { $probe.Kill($true); throw 'Installed update feed diagnostic timed out.' }
+    if ($probe.ExitCode -ne $ExpectedFeedExit) { throw "Installed update feed mismatch (got exit $($probe.ExitCode))." }
+} finally { $probe.Dispose() }
 foreach ($entry in $preserved.GetEnumerator()) {
-    if ((Hash $entry.Key) -cne $entry.Value) { throw "Quiet update changed preserved fixture: $($entry.Key)" }
+    if ((Hash $entry.Key) -cne $entry.Value) { throw 'Read-only feed diagnostic changed user or installation data.' }
 }
-Invoke-Setup $Setup (ExactQuiet $target $oldVersion) 1603 $true
-if ((Hash $exe) -cne $expectedHash) { throw 'Stale replay changed the installed executable.' }
-'PASS: production packaged Setup 1.0.2 -> ' + $NewVersion + ' quiet update: exits 0/1603/1618, exact installed bytes, no observed window or launch, no fresh fallback, registration identity/data/cache/shortcut/startup preserved.'
+$mode = if ($ExpectedFeedExit -eq 42) { 'regular install-over' } else { 'quiet update' }
+"PASS: production packaged Setup 1.0.4 -> $NewVersion ${mode}: exact installed bytes and feed, no launch, registration identity/data/cache/shortcuts/startup preserved."

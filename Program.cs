@@ -12,6 +12,15 @@ internal class Program
     [STAThread]
     public static int Main(string[] args)
     {
+        // Read-only packaged-build diagnostic. No UI, network, settings, or app initialization.
+        if (args.Length == 1 && string.Equals(args[0], "--report-update-feed", StringComparison.Ordinal))
+            return UpdateService.PackagedFeed switch
+            {
+                UpdateFeedMode.Legacy => 40,
+                UpdateFeedMode.Bridge => 41,
+                UpdateFeedMode.Organization => 42,
+                _ => 43
+            };
         ProblemReporter.Initialize();
         AppDomain.CurrentDomain.UnhandledException += (_, e) =>
             ProblemReporter.Record("Unexpected error (LootDrop had to close)", e.ExceptionObject as Exception);

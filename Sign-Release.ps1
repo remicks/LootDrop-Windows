@@ -162,6 +162,19 @@ try {
         $actual = (Get-FileHash -LiteralPath (Join-Path $work $name) -Algorithm SHA256).Hash.ToLowerInvariant()
         if ($actual -ne $listed[$name]) { throw "$name doesn't match its checksum." }
     }
+    $profile = ([xml](Get-Content -LiteralPath (Join-Path $PSScriptRoot 'LootDrop.csproj') -Raw)).Project.PropertyGroup.LootDropReleaseFeed
+    if (@($profile).Count -ne 1 -or $profile -cnotin @('Legacy','Bridge','Organization')) { throw 'No valid committed updater profile.' }
+    $expectedRepo = if ($profile -ceq 'Organization') { 'Degenerate-Apps/LootDrop-Windows' } else { 'remicks/LootDrop-Windows' }
+    if ($Repo -cne $expectedRepo) { throw 'Draft destination does not match the committed updater profile.' }
+    $validation = Join-Path $work "LootDrop-v2-$Version-Archive-Validation.txt"
+    if (-not (Test-Path -LiteralPath $validation -PathType Leaf)) { throw 'Missing package validation report.' }
+    $lines = @(Get-Content -LiteralPath $validation)
+    $rehearsalMode = if ($profile -ceq 'Organization') { 'regular install-over' } else { 'quiet update' }
+    if (@($lines | Where-Object { $_ -clike 'PASS: packaged update feed:*' }).Count -ne 1 -or
+        $lines -cnotcontains "PASS: packaged update feed: $profile." -or
+        -not ($lines | Where-Object { $_ -clike "PASS: production packaged Setup 1.0.4 -> $Version ${rehearsalMode}:*" })) {
+        throw 'The package report does not prove the expected feed and Windows install-over rehearsal.'
+    }
     Write-Output "Checked $($others.Count) files in the $tag draft against $SumsName (built from $built)."
 
     $key = Open-Key
