@@ -20,9 +20,12 @@ public static class UpdateSignature
     public static string SumsName(string tag) => "LootDrop-v2-" + tag.TrimStart('v') + "-SHA256SUMS.txt";
     public static string SignatureName(string tag) => SumsName(tag) + ".sig";
 
+    // Stable cryptographic namespace, independent of which approved repository hosts the bytes.
+    private const string SigningNamespace = "remicks/LootDrop-Windows";
+
     /// <summary>Must match Get-Payload in Sign-Release.ps1.</summary>
     public static byte[] Payload(string tag, byte[] sums) =>
-        Encoding.UTF8.GetBytes(UpdateService.Repository + " update signature v1\n" + tag + "\n").Concat(sums).ToArray();
+        Encoding.UTF8.GetBytes(SigningNamespace + " update signature v1\n" + tag + "\n").Concat(sums).ToArray();
 
     public static bool Verify(string tag, byte[] sums, string signature, string publicKey = PublicKey)
     {

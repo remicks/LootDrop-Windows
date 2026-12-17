@@ -22,6 +22,7 @@ in a folder only that account and SYSTEM can open. Nothing secret is printed or 
 param(
     [Parameter(ParameterSetName = 'Sign', Mandatory)][string]$Version,
     [Parameter(ParameterSetName = 'Sign')][switch]$NoPublish,
+    [Parameter(ParameterSetName = 'Sign')][ValidateSet('remicks/LootDrop-Windows','Degenerate-Apps/LootDrop-Windows')][string]$ReleaseRepository = 'remicks/LootDrop-Windows',
     [Parameter(ParameterSetName = 'NewKey', Mandatory)][switch]$NewKey,
     [Parameter(ParameterSetName = 'Restore', Mandatory)][string]$Restore
 )
@@ -30,7 +31,8 @@ Set-StrictMode -Version Latest
 Add-Type -AssemblyName System.Security
 
 # --- Per-app settings ---
-$Repo = 'remicks/LootDrop-Windows'
+$Repo = $ReleaseRepository
+$SigningNamespace = 'remicks/LootDrop-Windows' # Legacy protocol identifier, not the publication destination.
 $KeyName = 'LootDrop-Windows'
 $SourceKeyFile = Join-Path $PSScriptRoot 'Services\UpdateSignature.cs'
 $Branch = 'main'
@@ -46,7 +48,7 @@ $Entropy = [Text.Encoding]::UTF8.GetBytes("$KeyName update signing v1")
 
 # Must match Payload() in the app's UpdateSignature source file.
 function Get-Payload([string]$Tag, [byte[]]$Sums) {
-    $header = [Text.Encoding]::UTF8.GetBytes("$Repo update signature v1`n$Tag`n")
+    $header = [Text.Encoding]::UTF8.GetBytes("$SigningNamespace update signature v1`n$Tag`n")
     return [byte[]]($header + $Sums)
 }
 

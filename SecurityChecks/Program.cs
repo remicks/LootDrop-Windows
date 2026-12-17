@@ -17,6 +17,12 @@ void Throws(Action action, string name)
     try { action(); } catch (Exception ex) when (ex is IOException or InvalidDataException) { Check(true, name); return; }
     throw new Exception("FAILED: " + name);
 }
+if (args.Contains("--repository-move"))
+{
+    await RepositoryMoveChecks.Run(Check, Path.Combine(AppContext.BaseDirectory, "repository-move-" + Guid.NewGuid().ToString("N")));
+    Console.WriteLine($"Completed {checks} migration feed checks.");
+    return;
+}
 if (args.Contains("--quiet-update-fixtures"))
 {
     if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
@@ -155,6 +161,7 @@ FeatureChecks081.RunCore(Check);
 FeatureChecks082.RunCore(Check, temp);
 FeatureChecks083.RunCore(Check, temp);
 await UpdateChecks.RunCore(Check, temp);
+await RepositoryMoveChecks.Run(Check, Path.Combine(temp, "repository-move"));
 InstallerChecks.RunCore(Check, temp);
 if (OperatingSystem.IsWindows())
 {

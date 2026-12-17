@@ -23,6 +23,8 @@ public sealed record UpdateRelease(Version Version, string Tag, bool Prerelease,
 public sealed class UpdateService
 {
     public const string Repository = "remicks/LootDrop-Windows";
+    public const string OrganizationRepository = "Degenerate-Apps/LootDrop-Windows";
+    private const string OrganizationApiUrl = "https://api.github.com/repos/" + OrganizationRepository + "/releases?per_page=100";
     public const string ReleasesUrl = "https://github.com/" + Repository + "/releases";
     public const string ApiUrl = "https://api.github.com/repos/" + Repository + "/releases?per_page=100";
     public const long MaxDownloadBytes = 256L * 1024 * 1024;
@@ -42,13 +44,32 @@ public sealed class UpdateService
     }
     public async Task<UpdateRelease?> CheckAsync(bool includePrereleases, CancellationToken token)
     {
-        var bytes = await SafeHttp.GetBytesAsync(_http, ApiUrl, 2 * 1024 * 1024, token);
-        return SelectRelease(bytes, includePrereleases);
+        const int limit = 2 * 1024 * 1024;
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
+        deadline.CancelAfter(TimeSpan.FromSeconds(20));
+        using var response = await _http.GetAsync(ApiUrl, HttpCompletionOption.ResponseHeadersRead, deadline.Token);
+        if (response.StatusCode is HttpStatusCode.MovedPermanently or HttpStatusCode.PermanentRedirect)
+        {
+            // GitHub may redirect via its numeric repository URL. Never follow the supplied location.
+            var moved = await SafeHttp.GetBytesAsync(_http, OrganizationApiUrl, limit, deadline.Token);
+            return SelectRelease(moved, includePrereleases, OrganizationRepository);
+        }
+        response.EnsureSuccessStatusCode();
+        if (response.Content.Headers.ContentLength > limit) throw new IOException("Response exceeds size limit.");
+        await using var stream = await response.Content.ReadAsStreamAsync(deadline.Token);
+        var bytes = await SafeHttp.ReadLimitedAsync(stream, limit, deadline.Token);
+        return SelectRelease(bytes, includePrereleases, Repository);
     }
     public static bool IsNewer(UpdateRelease release, Version current) => Normalize(release.Version) > Normalize(current);
     // Release tags are three-part (Build-Tester-Releases only makes those), so a four-part tag can't be offered forever.
     private static Version Normalize(Version v) => ReleaseVersion.Normalize(v);
-    public static UpdateRelease? SelectRelease(byte[] bytes, bool includePrereleases)
+    public static UpdateRelease? SelectRelease(byte[] bytes, bool includePrereleases) =>
+        SelectRelease(bytes, includePrereleases, Repository);
+
+    private static string ReleaseRoot(string repository) => "https://github.com/" + repository + "/releases";
+    private static string AssetRoot(string repository, string tag) => ReleaseRoot(repository) + "/download/" + tag + "/";
+
+    private static UpdateRelease? SelectRelease(byte[] bytes, bool includePrereleases, string repository)
     {
         if(bytes.Length > 2 * 1024 * 1024) throw new InvalidDataException("Update metadata is too large.");
         using var doc=JsonDocument.Parse(bytes);
@@ -62,7 +83,7 @@ public sealed class UpdateService
             var tag=Text(item,"tag_name");
             if(!Regex.IsMatch(tag,@"^v?[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}$",RegexOptions.CultureInvariant) ||
                 !Version.TryParse(tag.TrimStart('v'),out var version)) continue;
-            var page=ReleasesUrl + "/tag/" + tag;
+            var page=ReleaseRoot(repository) + "/tag/" + tag;
             if(Text(item,"html_url") != page) continue;
             var assets=new List<UpdateAsset>();
             string? sumsUrl=null, signatureUrl=null;
@@ -71,13 +92,13 @@ public sealed class UpdateService
             {
                 if(asset.ValueKind!=JsonValueKind.Object) continue;
                 var name=Text(asset,"name");var url=Text(asset,"browser_download_url");var digest=Text(asset,"digest");
-                if(Text(asset,"state")=="uploaded" && url=="https://github.com/"+Repository+"/releases/download/"+tag+"/"+name)
+                if(Text(asset,"state")=="uploaded" && url==AssetRoot(repository,tag)+name)
                 {
                     if(name==UpdateSignature.SumsName(tag)) sumsUrl=url;
                     else if(name==UpdateSignature.SignatureName(tag)) signatureUrl=url;
                 }
                 if(Text(asset,"state")!="uploaded" || !asset.TryGetProperty("size",out var size) || !size.TryGetInt64(out var length) ||
-                    !ValidAsset(tag,version!,name,url,length,digest)) continue;
+                    !ValidAsset(repository,tag,name,url,length,digest)) continue;
                 assets.Add(new(name,url,length,digest[7..].ToLowerInvariant()));
             }
             // Do not silently fall back to an older release when the newest release lacks valid packages.
@@ -87,20 +108,24 @@ public sealed class UpdateService
         return candidates.OrderByDescending(r=>Normalize(r.Version)).FirstOrDefault();
     }
     private static string Text(JsonElement item,string name) => item.TryGetProperty(name,out var value) && value.ValueKind==JsonValueKind.String ? value.GetString() ?? "" : "";
-    private static bool ValidAsset(string tag,Version version,string name,string url,long size,string digest)
+    private static bool ValidAsset(string repository,string tag,string name,string url,long size,string digest)
     {
         var number=tag.TrimStart('v');
         return (name=="LootDrop-v2-"+number+"-Setup.exe" || name=="LootDrop-v2-"+number+"-Portable-win-x64.zip") &&
-            url=="https://github.com/"+Repository+"/releases/download/"+tag+"/"+name &&
+            url==AssetRoot(repository,tag)+name &&
             size>0 && size<=MaxDownloadBytes && Regex.IsMatch(digest,@"^sha256:[a-fA-F0-9]{64}$",RegexOptions.CultureInvariant);
     }
     public async Task<string> DownloadAsync(UpdateRelease release,UpdateAsset asset,string folder,CancellationToken token,IProgress<int>? progress=null)
     {
-        if(!Regex.IsMatch(release.Tag,@"^v?[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}$",RegexOptions.CultureInvariant) ||
+        var repository = release.PageUrl == ReleaseRoot(Repository) + "/tag/" + release.Tag ? Repository :
+            release.PageUrl == ReleaseRoot(OrganizationRepository) + "/tag/" + release.Tag ? OrganizationRepository : null;
+        if(repository is null || !Regex.IsMatch(release.Tag,@"^v?[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}$",RegexOptions.CultureInvariant) ||
             !Version.TryParse(release.Tag.TrimStart('v'),out var parsed) || Normalize(parsed)!=Normalize(release.Version) ||
-            !release.Assets.Contains(asset) || !ValidAsset(release.Tag,release.Version,asset.Name,asset.Url,asset.Size,"sha256:"+asset.Sha256))
+            !release.Assets.Contains(asset) || !ValidAsset(repository,release.Tag,asset.Name,asset.Url,asset.Size,"sha256:"+asset.Sha256))
             throw new InvalidDataException("Unsupported release download.");
-        if(!release.Signed) throw new InvalidDataException("This release isn't signed for in-app updates, so LootDrop won't download it. Use the release page instead.");
+        var releaseAssets = AssetRoot(repository,release.Tag);
+        if(!release.Signed || release.SumsUrl != releaseAssets + UpdateSignature.SumsName(release.Tag) ||
+            release.SignatureUrl != releaseAssets + UpdateSignature.SignatureName(release.Tag)) throw new InvalidDataException("This release isn't signed for in-app updates, so LootDrop won't download it. Use the release page instead.");
         var fullFolder=Path.GetFullPath(folder);
         if(!Path.IsPathFullyQualified(folder) || fullFolder.StartsWith(@"\\",StringComparison.Ordinal) || fullFolder.StartsWith("//",StringComparison.Ordinal))
             throw new IOException("Choose a local drive folder, not a network or device path.");
