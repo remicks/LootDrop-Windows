@@ -12,10 +12,7 @@
     <WarningsAsErrors>$(WarningsAsErrors);NU1900;NU1901;NU1902;NU1903;NU1904;NU1905</WarningsAsErrors>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\lootdrop-purple.ico</ApplicationIcon>
-  </PropertyGroup>
-
-  <!-- Release builds explicitly select Bridge for the last legacy build, and Organization thereafter. -->
-  <PropertyGroup>
+    <!-- Legacy is the review default. Release builds select Bridge or Organization explicitly. -->
     <LootDropUpdateFeed Condition="'$(LootDropUpdateFeed)' == ''">Legacy</LootDropUpdateFeed>
   </PropertyGroup>
   <Target Name="ValidateLootDropUpdateFeed" BeforeTargets="CoreCompile"
