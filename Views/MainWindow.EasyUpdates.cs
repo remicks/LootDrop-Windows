@@ -247,6 +247,17 @@ public partial class MainWindow
         var release = _availableUpdate;
         var newer = release != null && UpdateService.IsNewer(release, UpdateService.CurrentVersion);
         var installed = IsInstalledCopy;
+        DownloadUpdateButton.Content = release is { ManualMigration: true } ? "Download update" : "Download package instead.";
+        if (release is { ManualMigration: true })
+        {
+            InstallUpdateButton.IsEnabled = false;
+            var manual = UpdateService.ManualMigrationPackage(release, installed);
+            DownloadUpdateButton.IsEnabled = newer && manual != null && _updateWork == null;
+            InstallUpdateNote.Text = manual == null ? "No verified package for this copy is ready yet." :
+                installed ? "Download the official Setup in your browser. Close LootDrop, then run Setup over your existing copy." :
+                "Download the official portable ZIP in your browser. Close LootDrop and keep your LootDrop-Data folder when updating.";
+            return;
+        }
         var asset = InstallablePackage(installed, out var portableReason);
         InstallUpdateButton.IsEnabled = asset != null && _updateWork == null;
         DownloadUpdateButton.IsEnabled = newer && release is { Signed: true } && release.Assets.Count > 0 && _updateWork == null;
@@ -268,7 +279,7 @@ public partial class MainWindow
     private UpdateAsset? InstallablePackage(bool installed, out string? portableReason)
     {
         portableReason = null;
-        if (_availableUpdate == null || !_availableUpdate.Signed || !UpdateService.IsNewer(_availableUpdate, UpdateService.CurrentVersion)) return null;
+        if (_availableUpdate == null || _availableUpdate.ManualMigration || _updateService.IsMigrationBuild || !_availableUpdate.Signed || !UpdateService.IsNewer(_availableUpdate, UpdateService.CurrentVersion)) return null;
         var suffix = installed ? "-Setup.exe" : "-Portable-win-x64.zip";
         var package = _availableUpdate.Assets.FirstOrDefault(a => a.Name.EndsWith(suffix, StringComparison.Ordinal));
         if (!installed && package != null) portableReason = PortableUpdateProbe(AppFolder, AppExePath);

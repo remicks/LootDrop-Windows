@@ -18,6 +18,11 @@ concurrency:
 
 jobs:
   build:
+    name: ${{ matrix.feed == 'Organization' && 'organization-package' || 'build' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        feed: ${{ fromJSON(github.event_name == 'pull_request' && '["Bridge","Organization"]' || '["Declared"]') }}
     runs-on: windows-latest
     timeout-minutes: 30
     env:
@@ -60,6 +65,10 @@ jobs:
         shell: pwsh
         run: dotnet run --project SecurityChecks/SecurityChecks.csproj -c Release --no-restore
 
+      - name: Check the migration button offscreen
+        shell: pwsh
+        run: dotnet run --project SecurityChecks/SecurityChecks.csproj -c Release --no-build -- --repository-move
+
       - name: Test release announcer
         shell: pwsh
         run: node --test .github/scripts/announce-release.test.mjs
@@ -70,7 +79,15 @@ jobs:
         run: |
           $version = ([xml](Get-Content LootDrop.csproj -Raw)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
           if ($env:GITHUB_REF_TYPE -eq 'tag' -and "v$version" -cne $env:GITHUB_REF_NAME) { throw 'Git tag and project version do not match.' }
-          ./Build-Tester-Releases.ps1
+          $declared = ([xml](Get-Content LootDrop.csproj -Raw)).Project.PropertyGroup.LootDropReleaseFeed
+          if (@($declared).Count -ne 1 -or $declared -cnotin @('Legacy','Bridge','Organization')) { throw 'Commit one release updater profile.' }
+          $feed = '${{ matrix.feed }}'
+          if ($feed -ceq 'Declared') { $feed = $declared }
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            $expectedRepo = if ($feed -ceq 'Organization') { 'Degenerate-Apps/LootDrop-Windows' } else { 'remicks/LootDrop-Windows' }
+            if ($env:GITHUB_REPOSITORY -cne $expectedRepo) { throw 'Tag repository and release updater profile do not match.' }
+          }
+          ./Build-Tester-Releases.ps1 -UpdateFeed $feed
           $release = @(Get-ChildItem dist -Directory | ForEach-Object { Join-Path $_.FullName 'release' } | Where-Object { Test-Path $_ -PathType Container })
           if ($release.Count -ne 1) { throw 'Expected exactly one staged release directory.' }
           "release_path=$($release[0])" >> $env:GITHUB_ENV

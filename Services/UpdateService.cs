@@ -13,16 +13,21 @@ using System.Threading.Tasks;
 
 namespace LootDrop.Services;
 
+public enum UpdateFeedMode { Legacy, Bridge, Organization }
+
 public sealed record UpdateAsset(string Name, string Url, long Size, string Sha256);
 public sealed record UpdateRelease(Version Version, string Tag, bool Prerelease, string Notes, string PageUrl, IReadOnlyList<UpdateAsset> Assets,
     string? SumsUrl = null, string? SignatureUrl = null)
 {
     /// <summary>True when the release carries its signed checksum list, which downloads and installs require.</summary>
+    public bool ManualMigration { get; internal init; }
     public bool Signed => SumsUrl != null && SignatureUrl != null;
 }
 public sealed class UpdateService
 {
     public const string Repository = "remicks/LootDrop-Windows";
+    public const string OrganizationRepository = "Degenerate-Apps/LootDrop-Windows";
+    private const string OrganizationApiUrl = "https://api.github.com/repos/" + OrganizationRepository + "/releases?per_page=100";
     public const string ReleasesUrl = "https://github.com/" + Repository + "/releases";
     public const string ApiUrl = "https://api.github.com/repos/" + Repository + "/releases?per_page=100";
     public const long MaxDownloadBytes = 256L * 1024 * 1024;
@@ -30,9 +35,23 @@ public sealed class UpdateService
     public static string CurrentVersionText => CurrentVersion.ToString(3);
     private static readonly HttpClient DefaultHttp = CreateHttp();
     private readonly HttpClient _http;
+    private readonly UpdateFeedMode _feed;
+    private static readonly UpdateFeedMode BuildFeed = typeof(UpdateService).Assembly
+        .GetCustomAttributes<AssemblyMetadataAttribute>().SingleOrDefault(a => a.Key == "LootDropUpdateFeed")?.Value switch
+        {
+            "Bridge" => UpdateFeedMode.Bridge,
+            "Organization" => UpdateFeedMode.Organization,
+            _ => UpdateFeedMode.Legacy
+        };
+    internal static UpdateFeedMode PackagedFeed => BuildFeed;
+    internal bool IsMigrationBuild => _feed == UpdateFeedMode.Bridge;
     /// <summary>The public key release checksum lists must be signed with. The checks substitute a throwaway key.</summary>
     public string SigningKey { get; init; } = UpdateSignature.PublicKey;
-    public UpdateService(HttpClient? http = null) => _http = http ?? DefaultHttp;
+    public UpdateService(HttpClient? http = null, UpdateFeedMode? feed = null)
+    {
+        _http = http ?? DefaultHttp;
+        _feed = feed ?? BuildFeed;
+    }
     private static HttpClient CreateHttp()
     {
         var http = SafeHttp.CreateClient();
@@ -42,13 +61,51 @@ public sealed class UpdateService
     }
     public async Task<UpdateRelease?> CheckAsync(bool includePrereleases, CancellationToken token)
     {
-        var bytes = await SafeHttp.GetBytesAsync(_http, ApiUrl, 2 * 1024 * 1024, token);
-        return SelectRelease(bytes, includePrereleases);
+        const int limit = 2 * 1024 * 1024;
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
+        deadline.CancelAfter(TimeSpan.FromSeconds(20));
+        if (_feed != UpdateFeedMode.Legacy)
+        {
+            var moved = await SafeHttp.GetBytesAsync(_http, OrganizationApiUrl, limit, deadline.Token);
+            var candidate = SelectRelease(moved, _feed == UpdateFeedMode.Organization && includePrereleases, OrganizationRepository);
+            if (_feed == UpdateFeedMode.Organization || candidate is null || !IsNewer(candidate, CurrentVersion))
+                return candidate;
+            if (!candidate.Signed)
+                throw new InvalidDataException("The migration installer has no signed checksums.");
+            var signedList = await GetVerifiedChecksumsAsync(candidate, deadline.Token);
+            var verified = candidate.Assets.Where(a => MatchesSignedChecksum(a, signedList)).ToArray();
+            if (verified.Length == 0)
+                throw new InvalidDataException("The migration package does not match its signed checksum.");
+            return candidate with { Assets = verified, ManualMigration = true };
+        }
+        var bytes = await SafeHttp.GetBytesAsync(_http, ApiUrl, limit, deadline.Token);
+        return SelectRelease(bytes, includePrereleases, Repository);
     }
+
+    public static UpdateAsset? ManualMigrationPackage(UpdateRelease? release, bool installed)
+    {
+        if (release is not { ManualMigration: true, Prerelease: false } ||
+            release.PageUrl != ReleaseRoot(OrganizationRepository) + "/tag/" + release.Tag)
+            return null;
+        var suffix = installed ? "-Setup.exe" : "-Portable-win-x64.zip";
+        return release.Assets.SingleOrDefault(asset => asset.Name.EndsWith(suffix, StringComparison.Ordinal) &&
+            ValidAsset(OrganizationRepository, release.Tag, asset.Name, asset.Url, asset.Size, "sha256:" + asset.Sha256));
+    }
+
+    public static string OfficialReleasePage(UpdateRelease release) =>
+        (release.PageUrl == ReleaseRoot(OrganizationRepository) + "/tag/" + release.Tag
+            ? ReleaseRoot(OrganizationRepository) : ReleasesUrl) + "/tag/" + release.Tag;
+
     public static bool IsNewer(UpdateRelease release, Version current) => Normalize(release.Version) > Normalize(current);
     // Release tags are three-part (Build-Tester-Releases only makes those), so a four-part tag can't be offered forever.
     private static Version Normalize(Version v) => ReleaseVersion.Normalize(v);
-    public static UpdateRelease? SelectRelease(byte[] bytes, bool includePrereleases)
+    public static UpdateRelease? SelectRelease(byte[] bytes, bool includePrereleases) =>
+        SelectRelease(bytes, includePrereleases, Repository);
+
+    private static string ReleaseRoot(string repository) => "https://github.com/" + repository + "/releases";
+    private static string AssetRoot(string repository, string tag) => ReleaseRoot(repository) + "/download/" + tag + "/";
+
+    private static UpdateRelease? SelectRelease(byte[] bytes, bool includePrereleases, string repository)
     {
         if(bytes.Length > 2 * 1024 * 1024) throw new InvalidDataException("Update metadata is too large.");
         using var doc=JsonDocument.Parse(bytes);
@@ -62,7 +119,7 @@ public sealed class UpdateService
             var tag=Text(item,"tag_name");
             if(!Regex.IsMatch(tag,@"^v?[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}$",RegexOptions.CultureInvariant) ||
                 !Version.TryParse(tag.TrimStart('v'),out var version)) continue;
-            var page=ReleasesUrl + "/tag/" + tag;
+            var page=ReleaseRoot(repository) + "/tag/" + tag;
             if(Text(item,"html_url") != page) continue;
             var assets=new List<UpdateAsset>();
             string? sumsUrl=null, signatureUrl=null;
@@ -71,13 +128,13 @@ public sealed class UpdateService
             {
                 if(asset.ValueKind!=JsonValueKind.Object) continue;
                 var name=Text(asset,"name");var url=Text(asset,"browser_download_url");var digest=Text(asset,"digest");
-                if(Text(asset,"state")=="uploaded" && url=="https://github.com/"+Repository+"/releases/download/"+tag+"/"+name)
+                if(Text(asset,"state")=="uploaded" && url==AssetRoot(repository,tag)+name)
                 {
                     if(name==UpdateSignature.SumsName(tag)) sumsUrl=url;
                     else if(name==UpdateSignature.SignatureName(tag)) signatureUrl=url;
                 }
                 if(Text(asset,"state")!="uploaded" || !asset.TryGetProperty("size",out var size) || !size.TryGetInt64(out var length) ||
-                    !ValidAsset(tag,version!,name,url,length,digest)) continue;
+                    !ValidAsset(repository,tag,name,url,length,digest)) continue;
                 assets.Add(new(name,url,length,digest[7..].ToLowerInvariant()));
             }
             // Do not silently fall back to an older release when the newest release lacks valid packages.
@@ -87,20 +144,24 @@ public sealed class UpdateService
         return candidates.OrderByDescending(r=>Normalize(r.Version)).FirstOrDefault();
     }
     private static string Text(JsonElement item,string name) => item.TryGetProperty(name,out var value) && value.ValueKind==JsonValueKind.String ? value.GetString() ?? "" : "";
-    private static bool ValidAsset(string tag,Version version,string name,string url,long size,string digest)
+    private static bool ValidAsset(string repository,string tag,string name,string url,long size,string digest)
     {
         var number=tag.TrimStart('v');
         return (name=="LootDrop-v2-"+number+"-Setup.exe" || name=="LootDrop-v2-"+number+"-Portable-win-x64.zip") &&
-            url=="https://github.com/"+Repository+"/releases/download/"+tag+"/"+name &&
+            url==AssetRoot(repository,tag)+name &&
             size>0 && size<=MaxDownloadBytes && Regex.IsMatch(digest,@"^sha256:[a-fA-F0-9]{64}$",RegexOptions.CultureInvariant);
     }
     public async Task<string> DownloadAsync(UpdateRelease release,UpdateAsset asset,string folder,CancellationToken token,IProgress<int>? progress=null)
     {
-        if(!Regex.IsMatch(release.Tag,@"^v?[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}$",RegexOptions.CultureInvariant) ||
+        var repository = release.PageUrl == ReleaseRoot(Repository) + "/tag/" + release.Tag ? Repository :
+            release.PageUrl == ReleaseRoot(OrganizationRepository) + "/tag/" + release.Tag ? OrganizationRepository : null;
+        if(release.ManualMigration || IsMigrationBuild || repository is null || !Regex.IsMatch(release.Tag,@"^v?[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}$",RegexOptions.CultureInvariant) ||
             !Version.TryParse(release.Tag.TrimStart('v'),out var parsed) || Normalize(parsed)!=Normalize(release.Version) ||
-            !release.Assets.Contains(asset) || !ValidAsset(release.Tag,release.Version,asset.Name,asset.Url,asset.Size,"sha256:"+asset.Sha256))
+            !release.Assets.Contains(asset) || !ValidAsset(repository,release.Tag,asset.Name,asset.Url,asset.Size,"sha256:"+asset.Sha256))
             throw new InvalidDataException("Unsupported release download.");
-        if(!release.Signed) throw new InvalidDataException("This release isn't signed for in-app updates, so LootDrop won't download it. Use the release page instead.");
+        var releaseAssets = AssetRoot(repository,release.Tag);
+        if(!release.Signed || release.SumsUrl != releaseAssets + UpdateSignature.SumsName(release.Tag) ||
+            release.SignatureUrl != releaseAssets + UpdateSignature.SignatureName(release.Tag)) throw new InvalidDataException("This release isn't signed for in-app updates, so LootDrop won't download it. Use the release page instead.");
         var fullFolder=Path.GetFullPath(folder);
         if(!Path.IsPathFullyQualified(folder) || fullFolder.StartsWith(@"\\",StringComparison.Ordinal) || fullFolder.StartsWith("//",StringComparison.Ordinal))
             throw new IOException("Choose a local drive folder, not a network or device path.");
@@ -112,12 +173,8 @@ public sealed class UpdateService
         var created=false;
         using var deadline=CancellationTokenSource.CreateLinkedTokenSource(token);deadline.CancelAfter(TimeSpan.FromMinutes(10));
         // The signed checksum list must vouch for this exact package before any of it is downloaded.
-        var sums=await GetAssetBytesAsync(release.SumsUrl!,UpdateSignature.MaximumSumsBytes,deadline.Token);
-        var signature=await GetAssetBytesAsync(release.SignatureUrl!,UpdateSignature.MaximumBytes,deadline.Token);
-        if(!UpdateSignature.Verify(release.Tag,sums,System.Text.Encoding.ASCII.GetString(signature),SigningKey))
-            throw new InvalidDataException("The release's checksum list isn't signed with the LootDrop release key, so nothing was downloaded. Report this on GitHub.");
-        var listed=Regex.Match(System.Text.Encoding.UTF8.GetString(sums),@"(?m)^([a-fA-F0-9]{64})[ \t]+\*?"+Regex.Escape(asset.Name)+@"[ \t]*\r?$",RegexOptions.CultureInvariant);
-        if(!listed.Success || !listed.Groups[1].Value.Equals(asset.Sha256,StringComparison.OrdinalIgnoreCase))
+        var signedList=await GetVerifiedChecksumsAsync(release,deadline.Token);
+        if(!MatchesSignedChecksum(asset,signedList))
             throw new InvalidDataException("The signed checksum list doesn't match GitHub's checksum for "+asset.Name+", so nothing was downloaded.");
         try
         {
@@ -156,6 +213,22 @@ public sealed class UpdateService
         }
         finally { if(created && File.Exists(temporary)) File.Delete(temporary); }
     }
+    private async Task<string> GetVerifiedChecksumsAsync(UpdateRelease release, CancellationToken token)
+    {
+        var sums = await GetAssetBytesAsync(release.SumsUrl!, UpdateSignature.MaximumSumsBytes, token);
+        var signature = await GetAssetBytesAsync(release.SignatureUrl!, UpdateSignature.MaximumBytes, token);
+        if (!UpdateSignature.Verify(release.Tag, sums, System.Text.Encoding.ASCII.GetString(signature), SigningKey))
+            throw new InvalidDataException("The checksum list isn't signed with the LootDrop release key.");
+        return System.Text.Encoding.UTF8.GetString(sums);
+    }
+
+    private static bool MatchesSignedChecksum(UpdateAsset asset, string signedList)
+    {
+        var listed = Regex.Matches(signedList, @"(?m)^([a-fA-F0-9]{64})[ \t]+\*?" +
+            Regex.Escape(asset.Name) + @"[ \t]*\r?$", RegexOptions.CultureInvariant);
+        return listed.Count == 1 && listed[0].Groups[1].Value.Equals(asset.Sha256, StringComparison.OrdinalIgnoreCase);
+    }
+
     /// <summary>Small release files (checksum list, signature) through the same host and redirect rules as packages.</summary>
     private async Task<byte[]> GetAssetBytesAsync(string url,int limit,CancellationToken token)
     {

@@ -3,7 +3,7 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
-    <Version>1.0.4</Version><Company>Degenerates Inc.</Company><Authors>Degenerates Inc.</Authors>
+    <Version>1.0.5</Version><Company>Degenerates Inc.</Company><Authors>Degenerates Inc.</Authors>
     <NuGetLockFilePath>packages.$(Configuration).lock.json</NuGetLockFilePath>
     <Nullable>enable</Nullable>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
@@ -12,7 +12,17 @@
     <WarningsAsErrors>$(WarningsAsErrors);NU1900;NU1901;NU1902;NU1903;NU1904;NU1905</WarningsAsErrors>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\lootdrop-purple.ico</ApplicationIcon>
+    <!-- The reviewed release profile is committed separately from the ordinary compile default. -->
+    <LootDropReleaseFeed>Bridge</LootDropReleaseFeed>
+    <LootDropUpdateFeed Condition="'$(LootDropUpdateFeed)' == ''">Legacy</LootDropUpdateFeed>
   </PropertyGroup>
+  <Target Name="ValidateLootDropUpdateFeed" BeforeTargets="CoreCompile"
+          Condition="'$(LootDropUpdateFeed)' != 'Legacy' and '$(LootDropUpdateFeed)' != 'Bridge' and '$(LootDropUpdateFeed)' != 'Organization'">
+    <Error Text="LootDropUpdateFeed must be Legacy, Bridge, or Organization." />
+  </Target>
+  <ItemGroup>
+    <AssemblyMetadata Include="LootDropUpdateFeed" Value="$(LootDropUpdateFeed)" />
+  </ItemGroup>
 
   <ItemGroup>
     <Compile Remove="SecurityChecks\**\*.cs" /><Compile Remove="build\**\*.cs" />

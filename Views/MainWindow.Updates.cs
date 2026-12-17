@@ -60,6 +60,11 @@ public partial class MainWindow
             _availableUpdate=release;ReleaseNotesButton.IsEnabled=true;UpdateNotesText.Text=release.Notes;
             if(!UpdateService.IsNewer(release,UpdateService.CurrentVersion))
             { UpdateStatusText.Text = "You’re up to date on this channel."; return; }
+            if (release.ManualMigration)
+            {
+                UpdateStatusText.Text = $"Manual update required: LootDrop {release.Tag} has moved to Degenerate Apps.";
+                return;
+            }
             UpdateStatusText.Text = $"Update available: {release.Tag}{(release.Prerelease ? " (tester prerelease)" : "")}.";
             UpdatePackages.ItemsSource=release.Assets.Select(a=>a.Name).ToArray();UpdatePackages.SelectedIndex=release.Assets.Count>0?0:-1;
             DownloadUpdateButton.IsEnabled = release.Signed && release.Assets.Count > 0;
@@ -73,6 +78,21 @@ public partial class MainWindow
     private void CancelUpdate_Click(object? sender,RoutedEventArgs e)=>_updateWork?.Cancel();
     private async void DownloadUpdate_Click(object? sender,RoutedEventArgs e)
     {
+        if (_updateWork == null && _availableUpdate is { ManualMigration: true } migration)
+        {
+            var package = UpdateService.ManualMigrationPackage(migration, IsInstalledCopy);
+            if (package is null || !UpdateService.IsNewer(migration, UpdateService.CurrentVersion)) return;
+            try
+            {
+                OpenUpdateAddress(package.Url);
+                UpdateStatusText.Text = "Opened the official download in your browser. Nothing was run.";
+            }
+            catch (Exception)
+            {
+                UpdateStatusText.Text = "Could not open the download. Try Release notes.";
+            }
+            return;
+        }
         if(_updateWork!=null || _availableUpdate is not { Signed: true } || !UpdateService.IsNewer(_availableUpdate,UpdateService.CurrentVersion) || UpdatePackages.SelectedItem is not string selected) return;
         var release=_availableUpdate;var asset=release.Assets.SingleOrDefault(a=>a.Name==selected);if(asset==null)return;
         _updateWork=new CancellationTokenSource();CheckUpdatesButton.IsEnabled=false;IncludePrereleasesCheck.IsEnabled=false;DownloadUpdateButton.IsEnabled=false;CancelUpdateButton.IsEnabled=true;
@@ -90,11 +110,18 @@ public partial class MainWindow
         catch(Exception){UpdateStatusText.Text="Download failed. Choose a writable local folder without an existing copy; check your connection and try again. Integrity failures are never installed.";}
         finally{_updateWork.Dispose();_updateWork=null;CheckUpdatesButton.IsEnabled=true;IncludePrereleasesCheck.IsEnabled=true;CancelUpdateButton.IsEnabled=false;RefreshInstallAvailability();}
     }
+    internal Action<string>? OpenUpdateAddressOverride { get; set; }
+    private void OpenUpdateAddress(string url)
+    {
+        if (OpenUpdateAddressOverride is { } open) open(url);
+        else Process.Start(new ProcessStartInfo(url) { UseShellExecute = true })?.Dispose();
+    }
+
     private void UpdateReleaseNotes_Click(object? sender,RoutedEventArgs e)
     {
         if(_availableUpdate==null)return;
         // Reconstruct the fixed repository address rather than launching arbitrary metadata.
-        var url=UpdateService.ReleasesUrl + "/tag/" + _availableUpdate.Tag;
-        try{Process.Start(new ProcessStartInfo(url){UseShellExecute=true})?.Dispose();}catch(Exception){UpdateStatusText.Text="Could not open the release page. Visit github.com/remicks/LootDrop-Windows/releases manually.";}
+        var url=UpdateService.OfficialReleasePage(_availableUpdate);
+        try{OpenUpdateAddress(url);}catch(Exception){UpdateStatusText.Text="Could not open the release page. Visit github.com/remicks/LootDrop-Windows/releases manually.";}
     }
 }
