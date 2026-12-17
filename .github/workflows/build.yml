@@ -60,6 +60,10 @@ jobs:
         shell: pwsh
         run: dotnet run --project SecurityChecks/SecurityChecks.csproj -c Release --no-restore
 
+      - name: Check the migration button offscreen
+        shell: pwsh
+        run: dotnet run --project SecurityChecks/SecurityChecks.csproj -c Release --no-build -- --repository-move
+
       - name: Test release announcer
         shell: pwsh
         run: node --test .github/scripts/announce-release.test.mjs

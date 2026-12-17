@@ -14,6 +14,18 @@
     <ApplicationIcon>Assets\lootdrop-purple.ico</ApplicationIcon>
   </PropertyGroup>
 
+  <!-- Release builds explicitly select Bridge for the last legacy build, and Organization thereafter. -->
+  <PropertyGroup>
+    <LootDropUpdateFeed Condition="'$(LootDropUpdateFeed)' == ''">Legacy</LootDropUpdateFeed>
+  </PropertyGroup>
+  <Target Name="ValidateLootDropUpdateFeed" BeforeTargets="CoreCompile"
+          Condition="'$(LootDropUpdateFeed)' != 'Legacy' and '$(LootDropUpdateFeed)' != 'Bridge' and '$(LootDropUpdateFeed)' != 'Organization'">
+    <Error Text="LootDropUpdateFeed must be Legacy, Bridge, or Organization." />
+  </Target>
+  <ItemGroup>
+    <AssemblyMetadata Include="LootDropUpdateFeed" Value="$(LootDropUpdateFeed)" />
+  </ItemGroup>
+
   <ItemGroup>
     <Compile Remove="SecurityChecks\**\*.cs" /><Compile Remove="build\**\*.cs" />
     <!-- LootDrop Setup is its own project; it links the shared theme, styles and Services\Installation.cs from here. -->

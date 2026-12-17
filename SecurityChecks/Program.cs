@@ -19,7 +19,7 @@ void Throws(Action action, string name)
 }
 if (args.Contains("--repository-move"))
 {
-    await RepositoryMoveChecks.Run(Check, Path.Combine(AppContext.BaseDirectory, "repository-move-" + Guid.NewGuid().ToString("N")));
+    await RepositoryMoveChecks.Run(Check, Path.Combine(AppContext.BaseDirectory, "repository-move-" + Guid.NewGuid().ToString("N")), checkUi: true);
     Console.WriteLine($"Completed {checks} migration feed checks.");
     return;
 }
