@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.Input.Platform;
 using Avalonia.Platform.Storage;
 using LootDrop.Models;
 using LootDrop.Services;
@@ -25,6 +26,7 @@ public partial class MainWindow
                 var snapshot = _cache.Load(source);
                 if (snapshot != null)
                 {
+                    _feedCacheFetched[source] = snapshot.FetchedAtUtc;
                     foreach (var game in FeedCacheService.OfflineOffers(snapshot)) AllOffers.Add(game);
                     _sourceHealth[source] = $"{source}: Cached · Last success {snapshot.FetchedAtUtc.ToLocalTime():g}";
                 }
@@ -41,6 +43,34 @@ public partial class MainWindow
         UpdateSourceHealth();
     }
     private readonly Dictionary<string, DateTime> _feedLastSuccess = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, DateTime> _feedCacheFetched = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _feedUnavailable = new(StringComparer.Ordinal);
+
+    internal string BuildFeedHealthReport() =>
+        "LootDrop feed health (local only)" + Environment.NewLine +
+        string.Join(Environment.NewLine, FeedCacheService.Sources.Select(source =>
+        {
+            var live = AllOffers.Count(g => g.SourceName == source && g.IsInLiveFeed && !g.IsCached);
+            var cache = AllOffers.Count(g => g.SourceName == source && g.IsCached);
+            DateTime? last = _feedLastSuccess.TryGetValue(source, out var success) ? success :
+                _feedCacheFetched.TryGetValue(source, out var fetched) ? fetched : null;
+            string status = _feedUnavailable.Contains(source) ? "Refresh failed" :
+                _feedLastSuccess.ContainsKey(source) ? "Live refresh succeeded" :
+                _feedCacheFetched.ContainsKey(source) ? "Offline cache" : "Not checked or no usable cache";
+            return $"{source}: {status}; last successful refresh {last?.ToUniversalTime().ToString("u", System.Globalization.CultureInfo.InvariantCulture) ?? "unknown"}; live {live}; cached {cache}";
+        }));
+
+    private async void CopyFeedHealth_Click(object? sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if (Clipboard is not { } clipboard) { StatusText.Text = "Clipboard unavailable."; return; }
+            await clipboard.SetTextAsync(BuildFeedHealthReport());
+            StatusText.Text = "Feed health copied. No paths, credentials, or raw errors were included.";
+        }
+        catch (Exception) { StatusText.Text = "Feed health could not be copied."; }
+    }
+
     private async void RetryFeed_Click(object? sender, RoutedEventArgs e)
     {
         if (sender is Button { Tag: string source }) await LoadGiveawaysAsync(source);

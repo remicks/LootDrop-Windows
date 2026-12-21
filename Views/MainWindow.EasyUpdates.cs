@@ -295,16 +295,27 @@ public partial class MainWindow
         CancelUpdateButton.IsEnabled = true;
         var folder = Path.Combine(_library.DataDirectory, "Updates", Guid.NewGuid().ToString("N"));
         var replaced = false;
+        var swapAttempted = false;
         try
         {
             Directory.CreateDirectory(folder);
             var progress = new Progress<int>(p => { if (_updateWork != null) UpdateStatusText.Text = $"Downloading {release.Tag}: {p}% · its SHA-256 is checked before anything is installed."; });
             var path = await _updateService.DownloadAsync(release, asset, folder, _updateWork.Token, progress);
             _updateWork.Token.ThrowIfCancellationRequested();
+            updatingFrom = UpdateService.CurrentVersionText; updatingTo = release.Version.ToString(3);
+            CaptureWindowPlacement();
+            if (!SaveLibrary())
+            {
+                updatingFrom = updatingTo = "";
+                UpdateStatusText.Text = "Update stopped because the library could not be saved. Nothing was installed. Free space or check folder permissions, then retry.";
+                try { Directory.Delete(folder, true); } catch (Exception) { }
+                return;
+            }
             ProcessStartInfo start;
             if (portable)
             {
                 UpdateStatusText.Text = "Signature and SHA-256 verified. Replacing LootDrop.exe…";
+                swapAttempted = true;
                 await Task.Run(() => PortableUpdater.Apply(path, AppFolder, release.Version, PortableVersionReader));
                 replaced = true;
                 start = new ProcessStartInfo(Path.Combine(AppFolder, PortableUpdater.ExeName)) { UseShellExecute = false, WorkingDirectory = AppFolder };
@@ -320,18 +331,18 @@ public partial class MainWindow
                 // installing a second copy into its default folder.
                 start.ArgumentList.Add("--dir"); start.ArgumentList.Add(Path.TrimEndingDirectorySeparator(Path.GetFullPath(AppFolder)));
             }
-            updatingFrom = UpdateService.CurrentVersionText; updatingTo = release.Version.ToString(3);
-            CaptureWindowPlacement(); SaveLibrary();
             StartAndExit(start);
         }
         catch (Exception ex)
         {
-            // A replaced program that could not be started is put back so this copy keeps working.
-            if (replaced) { try { PortableUpdater.RestorePrevious(AppFolder); } catch (Exception) { } }
+            var restored = false;
+            if (replaced) { try { restored = PortableUpdater.RestorePrevious(AppFolder); } catch (Exception) { } }
             if (updatingTo.Length > 0) { updatingFrom = updatingTo = ""; SaveLibrary(); }
-            UpdateStatusText.Text = ex is OperationCanceledException ? "Update cancelled. Nothing was installed."
+            UpdateStatusText.Text = restored ? "The new version could not start. The previous executable was restored."
+                : swapAttempted ? "The portable update did not complete. The previous executable could not be confirmed. Back up LootDrop-Data before repairing the app."
+                : ex is OperationCanceledException ? "Update cancelled before installation."
                 : ex is InvalidDataException ? "The update was not installed: " + ex.Message
-                : "The update could not be installed. Nothing was changed; try again, or use Download package and install it yourself.";
+                : "The update could not be completed. Try again, or open Download package to install it yourself.";
             try { Directory.Delete(folder, true); } catch (Exception) { }
         }
         finally
@@ -346,7 +357,7 @@ public partial class MainWindow
     private void StartAndExit(ProcessStartInfo start)
     {
         if (StartAndExitOverride != null) { StartAndExitOverride(start); return; }
-        Process.Start(start)?.Dispose();
+        using var process = Process.Start(start) ?? throw new IOException("The update process could not be started.");
         AllowExit();
         if (Application.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime desktop) desktop.Shutdown();
     }

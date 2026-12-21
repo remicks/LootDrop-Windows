@@ -2,7 +2,7 @@
 
 A Windows desktop app by **Degenerates Inc.** for discovering free-game offers and tracking a local wishlist and claimed collection.
 
-Current version: **1.0.1 — stable release**. Download published builds from [Releases](https://github.com/remicks/LootDrop-Windows/releases). See [release notes](RELEASE-1.0.1.md), [Help](HELP.md), and the [theme/font security review](SECURITY-THEMES-FONTS-0.7.14.md).
+Find the current version, signed checksums, and release notes on the [latest stable release](https://github.com/remicks/LootDrop-Windows/releases/latest). See [Help](HELP.md) and the [theme/font security review](SECURITY-THEMES-FONTS-0.7.14.md).
 
 ## Features
 
@@ -16,13 +16,15 @@ Current version: **1.0.1 — stable release**. Download published builds from [R
 - New-offer notifications, auto-refresh pause/interval, refresh activity log, local problem reports, one copy at a time, in-app update installation, a global show/hide shortcut, back navigation, first-run setup and portable copies that keep their data with them.
 - Resizable, remembered navigation; remembered window size and position; Sidebar and Quit in the navigation footer; optional taskbar button and quit confirmation; tray update checks and a tray status dot.
 - Eight embedded Windows icon colors, independent icon selection and explicit themed desktop shortcuts.
-- Nine embedded interface fonts, categorized Settings and rounded controls.
-- 24 themes, searchable Help, library export/import and recovery backups.
+- Embedded interface fonts, categorized Settings and rounded controls.
+- Built-in themes, searchable Help, library export/import and recovery backups.
 - Self-contained Windows x64 installer and portable packages.
 
 ## Safety and testing
 
-The regression suite completed 723 checks for this version. 62 native Windows docking checks passed across three displays; remaining hardware coverage is documented in the UI review. Packages are unsigned. Native installation/update/uninstall, real browser sign-in and clean-machine validation remain outstanding; passing tests is not a security certification. Do not disable antivirus or SmartScreen. Start testing in a disposable Windows account/VM without valuable store credentials. Windows v2 stores data under `%LOCALAPPDATA%\LootDrop`; portable and installed v2 share that location.
+Use the signed release metadata to verify downloads. Tests are not a security certification; use a disposable Windows account or VM for your first test, and leave antivirus and SmartScreen enabled.
+
+Installed copies use `%LOCALAPPDATA%\LootDrop`. Portable packages keep their library and preferences in the adjacent `LootDrop-Data` folder; keep that folder beside the executable when moving or backing up a portable copy. If the folder cannot be opened for writing, LootDrop stops with an error rather than opening the host library.
 
 ## Build
 

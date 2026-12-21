@@ -423,6 +423,22 @@
                                TextWrapping="Wrap" />
 
                     </StackPanel>
+                    <Expander Header="Filter presets" HorizontalAlignment="Stretch">
+                        <StackPanel Spacing="6">
+                            <WrapPanel>
+                                <ComboBox x:Name="FilterPresetBox" MinWidth="150" AutomationProperties.Name="Saved filter preset"/>
+                                <Button Content="Apply" Click="UseFilterPreset_Click"/>
+                                <Button Content="Reset filters" Click="ClearFilters_Click"/>
+                            </WrapPanel>
+                            <WrapPanel>
+                                <TextBox x:Name="FilterPresetName" Width="150" MaxLength="32" PlaceholderText="Preset name" AutomationProperties.Name="Preset name"/>
+                                <Button Content="Save current" Click="AddFilterPreset_Click"/>
+                                <Button Content="Rename" Click="RenameFilterPreset_Click"/>
+                                <Button Content="Delete" Click="DeleteFilterPreset_Click"/>
+                            </WrapPanel>
+                            <TextBlock x:Name="FilterPresetStatus" Classes="muted" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </Expander>
                     <!-- SORTING -->
 
                     <Grid ColumnDefinitions="*,Auto">
@@ -462,6 +478,7 @@
                         <Border x:Name="SourceDetailsPanel" IsVisible="False" Background="{DynamicResource PanelBrush}" CornerRadius="8" Padding="12">
                             <StackPanel Spacing="8">
                             <TextBlock x:Name="SourceHealthText" Classes="muted" TextWrapping="Wrap"/>
+                            <Button Content="Copy feed health" Click="CopyFeedHealth_Click" HorizontalAlignment="Left"/>
                             <WrapPanel x:Name="FeedRetryButtons">
                                 <Button Content="Retry GamerPower" Tag="GamerPower" Click="RetryFeed_Click"/>
                                 <Button Content="Retry Epic Games" Tag="Epic Games" Click="RetryFeed_Click"/>
