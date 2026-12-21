@@ -67,6 +67,14 @@ public sealed class LocalLibraryService
                 state.SelectedPlatform == null || state.SelectedPlatform.Length > 128 ||
                 state.SelectedStore == null || state.SelectedStore.Length > 128)
                 throw new InvalidDataException("Library contains unsupported filter settings.");
+            if (state.FilterPresets == null || state.FilterPresets.Count > 24 ||
+                state.FilterPresets.Any(p => p == null || !FilterPreset.ValidName(p.Name) ||
+                    p.Platforms == null || p.Stores == null || p.Platforms.Count > 5 || p.Stores.Count > 8 ||
+                    p.Platforms.Any(x => !FilterPreset.KnownPlatform(x)) ||
+                    p.Stores.Any(x => !FilterPreset.KnownStore(x)) ||
+                    p.SortIndex is < 0 or > 3) ||
+                state.FilterPresets.Select(p => p.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() != state.FilterPresets.Count)
+                throw new InvalidDataException("Library contains invalid filter presets.");
             if (state.Games == null || state.Games.Count > 10000 ||
                 state.Games.Any(g => g == null || g.Title == null || g.Description == null ||
                     g.Platforms == null || g.ClaimUrl == null || g.ImageUrl == null || g.SourceName == null ||
@@ -148,6 +156,7 @@ public sealed class LibraryState
     // Legacy single-platform setting is kept to read older library.json files.
     public string SelectedPlatform { get; set; } = "All";
     public List<string> SelectedPlatforms { get; set; } = new();
+    public List<FilterPreset> FilterPresets { get; set; } = new();
     public bool RememberFiltersOnLaunch { get; set; } = false;
     public string SelectedStore { get; set; } = "All";
     public int SortIndex { get; set; }

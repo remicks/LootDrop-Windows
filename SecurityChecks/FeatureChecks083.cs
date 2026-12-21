@@ -152,6 +152,50 @@ internal static class FeatureChecks083
         check(SetupOptions.Parse(started[0].ArgumentList.ToArray()) is { Silent: true, Relaunch: true } options && options.Folder == Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)), "Setup reads the updater's folder, so it updates this copy even without an Installed apps entry");
         window.AllowExit(); window.Close(); Settle();
 
+        // A verified package is not enough: library persistence must finish before either handoff.
+        foreach (bool installed in new[] { false, true })
+        {
+            started.Clear();
+            window = Open(installed ? "update-save-blocked-installed" : "update-save-blocked-portable",
+                installed, out library, out folder, started);
+            TestSigning.Wait(window.CheckForUpdatesAsync()); Settle();
+            var data = library.DataDirectory;
+            var file = Path.Combine(data, "library.json");
+            var original = File.ReadAllBytes(file);
+            File.Move(file, file + ".audit-keep");
+            Directory.CreateDirectory(file); // an atomic save cannot replace a directory
+            TestSigning.Wait(Install(window)); Settle();
+            check(started.Count == 0 && File.ReadAllBytes(Path.Combine(folder, "LootDrop.exe")).SequenceEqual(OldExe) &&
+                !File.Exists(Path.Combine(folder, "LootDrop.exe.previous")) && File.ReadAllBytes(file + ".audit-keep").SequenceEqual(original) &&
+                (window.FindControl<TextBlock>("UpdateStatusText")!.Text ?? "").Contains("library could not be saved"),
+                "A save failure prevents " + (installed ? "installer handoff" : "portable replacement"));
+            Directory.Delete(file);
+            File.Move(file + ".audit-keep", file);
+            window.AllowExit(); window.Close(); Settle();
+        }
+
+        foreach (bool canRestore in new[] { true, false })
+        {
+            window = Open(canRestore ? "update-rollback-confirmed" : "update-rollback-uncertain",
+                false, out library, out var rollbackFolder, started);
+            typeof(MainWindow).GetProperty("StartAndExitOverride", BindingFlags.NonPublic | BindingFlags.Instance)!
+                .SetValue(window, (Action<System.Diagnostics.ProcessStartInfo>)(_ =>
+                {
+                    if (!canRestore)
+                        File.Move(Path.Combine(rollbackFolder, PortableUpdater.PreviousName),
+                            Path.Combine(rollbackFolder, "audit-detached-previous.exe"));
+                    throw new IOException("Synthetic start failure.");
+                }));
+            TestSigning.Wait(window.CheckForUpdatesAsync()); Settle();
+            TestSigning.Wait(Install(window)); Settle();
+            var status = window.FindControl<TextBlock>("UpdateStatusText")!.Text ?? "";
+            check(status.Contains(canRestore ? "was restored" : "could not be confirmed") &&
+                File.ReadAllBytes(Path.Combine(rollbackFolder, "LootDrop.exe")).SequenceEqual(canRestore ? OldExe : NewExe),
+                canRestore ? "Rollback success is reported only after the old executable is restored" :
+                    "A failed rollback reports uncertainty rather than claiming nothing changed");
+            window.AllowExit(); window.Close(); Settle();
+        }
+
         // After the restart
         var after = new LocalLibraryService(Path.Combine(root, "update-after"));
         after.Save(new LibraryState { UpdatingFrom = "0.8.2", UpdatingTo = UpdateService.CurrentVersionText });

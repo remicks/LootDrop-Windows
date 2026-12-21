@@ -206,6 +206,8 @@ public partial class MainWindow : Window
             lowGraphicsMode = state.LowGraphicsMode;
             forceSoftwareRendering = state.ForceSoftwareRendering;
             rememberFiltersOnLaunch = state.RememberFiltersOnLaunch;
+            filterPresets.AddRange(state.FilterPresets);
+            ShowFilterPresets();
             RememberFiltersCheck.IsChecked = rememberFiltersOnLaunch;
             minimizeToTray = state.MinimizeToTray;
             closeToTray = state.CloseToTray;
@@ -275,7 +277,7 @@ public partial class MainWindow : Window
             };
             ApplyAutoRefresh();
         }
-        Closed += (_, _) => { appearanceSaveTimer?.Stop(); ReplaceWallpaper(null); _autoRefresh.Stop(); _checksCancellation?.Cancel(); };
+        Closed += (_, _) => { filterSaveTimer?.Stop(); appearanceSaveTimer?.Stop(); ReplaceWallpaper(null); _autoRefresh.Stop(); _checksCancellation?.Cancel(); };
     }
 
     private DispatcherTimer? appearanceSaveTimer;
@@ -284,6 +286,7 @@ public partial class MainWindow : Window
         try
         {
             appearanceSaveTimer?.Stop();
+            filterSaveTimer?.Stop();
             var state = new LibraryState
             {
                 Games = _saved.Values.OrderBy(g => g.Id).ToList(),
@@ -298,6 +301,7 @@ public partial class MainWindow : Window
                 SelectedPlatform = selectedPlatforms.Count == 1 ? selectedPlatforms.First() : "All",
                 SelectedPlatforms = selectedPlatforms.OrderBy(x => x).ToList(),
                 RememberFiltersOnLaunch = rememberFiltersOnLaunch,
+                FilterPresets = filterPresets.ToList(),
                 MinimizeToTray = minimizeToTray,
                 CloseToTray = closeToTray,
                 StartWithWindows = startWithWindows,
@@ -434,6 +438,8 @@ public partial class MainWindow : Window
                 if (token.IsCancellationRequested) return;
                 finished++;
                 if (error.Length != 0) { errors.Add($"{source}: {error}"); failedSources.Add(source); feedResults.Add(new FeedResult { Name = source, Error = error.Length > 64 ? error[..64] : error }); }
+                if (error.Length != 0) _feedUnavailable.Add(source);
+                else _feedUnavailable.Remove(source);
                 if (error.Length == 0)
                 {
                     var validOffers = offers.Where(g => g.SourceName == source).Take(500).ToArray();
@@ -797,7 +803,7 @@ public partial class MainWindow : Window
         {
             if (!selectedPlatforms.Add(platform)) selectedPlatforms.Remove(platform);
         }
-        SaveLibrary();
+        QueueFilterSave();
         ApplyFilters();
     }
     private void Store_Click(object? sender, RoutedEventArgs e)
@@ -814,14 +820,14 @@ public partial class MainWindow : Window
             else if (!selectedStores.Add(store)) selectedStores.Remove(store);
         }
         ctrlHeldForStore = false;
-        SaveLibrary();
+        QueueFilterSave();
         ApplyFilters();
     }
     private void RememberFilters_Changed()
     {
         if (!_isReady) return;
         rememberFiltersOnLaunch = RememberFiltersCheck.IsChecked == true;
-        SaveLibrary();
+        QueueFilterSave();
         ApplyFilters();
     }
 
@@ -1403,14 +1409,14 @@ public partial class MainWindow : Window
         selectedStores.Clear();
         SearchBox.Text = "";
         SortBox.SelectedIndex = 0;
-        SaveLibrary();
+        QueueFilterSave();
         ApplyFilters();
     }
 
     private void Search_TextChanged(object? sender, TextChangedEventArgs e) => ApplyFilters();
     private void Sort_Changed(object? sender, SelectionChangedEventArgs e)
     {
-        if (_isReady) { SaveLibrary(); ApplyFilters(); }
+        if (_isReady && !loadingFilterPreset) { QueueFilterSave(); ApplyFilters(); }
     }
     private void Wishlist_Click(object? sender, RoutedEventArgs e)
     {

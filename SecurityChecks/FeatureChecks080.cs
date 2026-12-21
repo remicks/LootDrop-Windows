@@ -19,6 +19,20 @@ internal static class FeatureChecks080
         var portable=Path.Combine(root,"portable-copy"); Directory.CreateDirectory(Path.Combine(portable,AppPaths.PortableFolderName));
         var resolved=AppPaths.Resolve(portable);
         check(resolved.Portable && resolved.Root==Path.Combine(Path.GetFullPath(portable),AppPaths.PortableFolderName) && !Directory.EnumerateFiles(resolved.Root).Any(),"A writable LootDrop-Data folder switches on portable data and the write test leaves nothing behind");
+        var invalid = Path.Combine(root, "portable-invalid"); Directory.CreateDirectory(invalid);
+        File.WriteAllText(Path.Combine(invalid, AppPaths.PortableFolderName), "keep me");
+        bool refused = false;
+        try { AppPaths.Resolve(invalid); } catch (IOException) { refused = true; }
+        check(refused && File.ReadAllText(Path.Combine(invalid, AppPaths.PortableFolderName)) == "keep me",
+            "An existing unusable portable data marker stops startup instead of opening the installed library");
+        if (OperatingSystem.IsLinux())
+        {
+            var linked = Path.Combine(root, "portable-linked"); Directory.CreateDirectory(linked);
+            Directory.CreateSymbolicLink(Path.Combine(linked, AppPaths.PortableFolderName), resolved.Root);
+            refused = false;
+            try { AppPaths.Resolve(linked); } catch (IOException) { refused = true; }
+            check(refused, "A linked portable marker must never redirect the collection");
+        }
         var local=Path.Combine(root,"fake-localappdata");
         check(AppPaths.IsInstalledCopy(Path.Combine(local,"Programs","LootDrop")+"\\",local) && AppPaths.IsInstalledCopy(Path.Combine(local,"Degenerate Apps","LootDrop"),local) && !AppPaths.IsInstalledCopy(portable,local),"Legacy and current per-user defaults count as installed; portable remains separate");
 

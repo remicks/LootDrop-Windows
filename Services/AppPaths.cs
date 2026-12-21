@@ -21,24 +21,30 @@ public static class AppPaths
 
     /// <summary>
     /// Uses the portable data folder only when it already exists next to the app and can be written.
-    /// Anything else (installed copy, read-only folder, junction) keeps the normal per-user folder.
+    /// Only a genuinely absent marker uses the host folder. An unusable marker fails closed.
     /// </summary>
     public static (string Root, bool Portable) Resolve(string appDirectory)
     {
+        var candidate = Path.Combine(Path.GetFullPath(appDirectory), PortableFolderName);
+        FileAttributes attributes;
+        try { attributes = File.GetAttributes(candidate); }
+        catch (FileNotFoundException) { return (LocalDataRoot, false); }
+        catch (IOException ex) { throw PortableDataUnavailable(ex); }
+        catch (UnauthorizedAccessException ex) { throw PortableDataUnavailable(ex); }
+        if ((attributes & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != FileAttributes.Directory)
+            throw PortableDataUnavailable();
         try
         {
-            var candidate = Path.Combine(Path.GetFullPath(appDirectory), PortableFolderName);
-            var info = new DirectoryInfo(candidate);
-            if (!info.Exists || info.Attributes.HasFlag(FileAttributes.ReparsePoint)) return (LocalDataRoot, false);
             var probe = Path.Combine(candidate, ".write-test-" + Guid.NewGuid().ToString("N"));
             using (new FileStream(probe, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose)) { }
             return (candidate, true);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
-        {
-            return (LocalDataRoot, false);
-        }
+        catch (IOException ex) { throw PortableDataUnavailable(ex); }
+        catch (UnauthorizedAccessException ex) { throw PortableDataUnavailable(ex); }
     }
+
+    private static IOException PortableDataUnavailable(Exception? inner = null) =>
+        new("LootDrop-Data is inaccessible, read-only, or linked. Keep your data intact by copying the entire portable folder to a writable local drive, then open that copy. LootDrop did not open the Windows user library.", inner);
 
     /// <summary>True when this executable is the per-user installed copy that the Setup package updates.</summary>
     public static bool IsInstalledCopy(string appDirectory, string localAppData)

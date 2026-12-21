@@ -17,6 +17,16 @@ void Throws(Action action, string name)
     try { action(); } catch (Exception ex) when (ex is IOException or InvalidDataException) { Check(true, name); return; }
     throw new Exception("FAILED: " + name);
 }
+if (args.Contains("--audit-loot"))
+{
+    var scratch = Path.Combine(Path.GetTempPath(), "loot-audit-" + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(scratch);
+    Avalonia.AppBuilder.Configure<LootDrop.App>().UseHeadless(new AvaloniaHeadlessPlatformOptions()).SetupWithoutStarting();
+    SelectedAuditChecks.Run(Check, scratch);
+    FeatureChecks083.RunWindow(Check, scratch, screenshots: false);
+    Console.WriteLine($"Completed {checks} audit checks. No app installation or live feed requests.");
+    return;
+}
 if (args.Contains("--quiet-update-fixtures"))
 {
     if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
@@ -162,6 +172,7 @@ if (OperatingSystem.IsWindows())
     QuietUpdateChecks.Run(Check, Path.Combine(temp, "quiet-update"));
 }
 ThemeChecks.Run(Check, temp, args.Contains("--theme-screenshots"));
+SelectedAuditChecks.Run(Check, temp);
 // All fixtures are under this harness's own build directory; no real app data is used.
 Console.WriteLine($"Completed {checks} security regression checks. No app launched, real links fetched, or startup registry changed.");
 
