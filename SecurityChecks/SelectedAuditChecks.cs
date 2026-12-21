@@ -23,6 +23,13 @@ internal static class SelectedAuditChecks
         void Call(string method, object? sender = null) => typeof(MainWindow).GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic)!
             .Invoke(w, new object?[] { sender, new RoutedEventArgs() });
 
+        var presets = Get<StackPanel>("FilterPresetPanel");
+        var toggle = Get<Button>("FilterPresetsButton");
+        check(!presets.IsVisible, "Filter preset options are collapsed by default to keep offers in view");
+        toggle.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        check(presets.IsVisible, "The inline Presets button opens the filter preset controls");
+        toggle.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        check(!presets.IsVisible, "The inline Presets button closes the filter preset controls");
         Call("Platform_Click", Get<Button>("PlatformPC"));
         Get<ComboBox>("SortBox").SelectedIndex = 2;
         check(library.Load().SelectedPlatforms.Count == 0, "Transient filter saves do not write on the click");

@@ -25,6 +25,9 @@ public partial class MainWindow
         filterSaveTimer.Start();
     }
 
+    private void ToggleFilterPresets_Click(object? sender, RoutedEventArgs e) =>
+        FilterPresetPanel.IsVisible = !FilterPresetPanel.IsVisible;
+
     private void ShowFilterPresets(FilterPreset? select = null)
     {
         FilterPresetBox.ItemsSource = filterPresets.ToArray();
