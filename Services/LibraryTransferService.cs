@@ -52,12 +52,116 @@ public sealed class LibraryTransferService(LocalLibraryService library)
     public static LibraryState Parse(byte[] bytes)
     {
         if (bytes.Length > MaxBytes) throw new IOException("Library exceeds 8 MiB.");
-        var state = JsonSerializer.Deserialize<LibraryState>(bytes) ?? throw new InvalidDataException("Invalid library.");
+        using var document = ParseDocument(bytes);
+        RejectDuplicateProperties(document.RootElement);
+        return ParseLibraryObject(document.RootElement);
+    }
+    private static JsonDocument ParseDocument(byte[] bytes)
+    {
+        // Stream deserialization in the legacy loader accepted a leading UTF-8 BOM.
+        // Callers bound the complete original byte array before removing only that BOM.
+        ReadOnlyMemory<byte> payload = bytes;
+        if (bytes.Length >= 3 && bytes[0] == 0xef && bytes[1] == 0xbb && bytes[2] == 0xbf)
+            payload = payload[3..];
+        return JsonDocument.Parse(payload);
+    }
+
+    private static readonly Dictionary<string, string> KnownRootFields = typeof(LibraryState).GetProperties()
+        .Where(p => p.Name != nameof(LibraryState.CompatibleFields))
+        .ToDictionary(p => p.Name, p => p.Name, StringComparer.OrdinalIgnoreCase);
+
+    // Legacy files written by LootDrop always include Games. Optional earlier preferences
+    // may default; an unrelated JSON object or portable envelope must never become an empty library.
+    private static LibraryState ParseLibraryObject(JsonElement root)
+    {
+        if (root.ValueKind != JsonValueKind.Object ||
+            !root.TryGetProperty("Games", out var games) || games.ValueKind != JsonValueKind.Array ||
+            root.EnumerateObject().Any(p => p.Name.Equals("Format", StringComparison.OrdinalIgnoreCase) ||
+                p.Name.Equals("Library", StringComparison.OrdinalIgnoreCase) ||
+                (p.Name.Equals("Schema", StringComparison.OrdinalIgnoreCase) && p.Name != "Schema")) ||
+            (root.TryGetProperty("Schema", out var schema) &&
+                (schema.ValueKind != JsonValueKind.Number || !schema.TryGetInt32(out var version) || version != 1)))
+            throw new InvalidDataException("Unsupported or missing library format/schema.");
+        // Case-variant known fields cannot round-trip as extension data: serialization would
+        // emit the canonical field plus the alias, then our strict parser would reject it.
+        if (root.EnumerateObject().Any(p => KnownRootFields.TryGetValue(p.Name, out var canonical) && p.Name != canonical))
+            throw new InvalidDataException("Library field names must use their original spelling.");
+        var state = root.Deserialize<LibraryState>() ?? throw new InvalidDataException("Invalid library.");
         LocalLibraryService.Validate(state);
-        if (state.Games.Select(OfferIdentity.Key).Distinct().Count() != state.Games.Count)
-            throw new InvalidDataException("Duplicate provider offer identities in library.");
         return state;
     }
+
+    private static void RejectDuplicateProperties(JsonElement value)
+    {
+        if (value.ValueKind == JsonValueKind.Object)
+        {
+            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var property in value.EnumerateObject())
+            {
+                if (!names.Add(property.Name)) throw new InvalidDataException("Duplicate JSON property.");
+                RejectDuplicateProperties(property.Value);
+            }
+        }
+        else if (value.ValueKind == JsonValueKind.Array)
+            foreach (var item in value.EnumerateArray()) RejectDuplicateProperties(item);
+    }
+
+    public void WriteExport(string destination, byte[] bytes)
+    {
+        if (bytes.Length > MaxBytes) throw new IOException("Export exceeds 8 MiB.");
+        var full = Path.GetFullPath(destination);
+        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        // Block all managed files, including legacy names, backup destinations and linked ancestors.
+        if (Path.GetFileName(full).Equals("library.json", StringComparison.OrdinalIgnoreCase) ||
+            BackupName(Path.GetFileName(full)) ||
+            new[] { Root, AppPaths.LocalDataRoot }.Any(root =>
+                full.Equals(Path.GetFullPath(root), comparison) ||
+                full.StartsWith(Path.TrimEndingDirectorySeparator(Path.GetFullPath(root)) + Path.DirectorySeparatorChar, comparison)))
+            throw new IOException("Choose an export destination outside LootDrop's managed data.");
+        if (OperatingSystem.IsWindows() && (full.StartsWith(@"\\", StringComparison.Ordinal) ||
+            full.Substring(Path.GetPathRoot(full)!.Length).Contains(':')))
+            throw new IOException("Choose a regular local export file.");
+        void CheckDestination()
+        {
+            for (string? path = full; path != null; path = Path.GetDirectoryName(path))
+            {
+                if (Path.GetFileName(path).Equals(AppPaths.PortableFolderName, StringComparison.OrdinalIgnoreCase))
+                    throw new IOException("Choose a destination outside portable data.");
+                try
+                {
+                    if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
+                        throw new IOException("Linked export destinations are unsupported.");
+                }
+                catch (FileNotFoundException) { }
+                catch (DirectoryNotFoundException) { }
+            }
+        }
+        CheckDestination();
+        // Do not replace arbitrary existing bytes (including a raw library under a path alias).
+        // An existing export may be replaced only when its exact reviewed bytes are unchanged.
+        var existing = File.Exists(full) ? SafeLocalFiles.Read(full, MaxBytes) : null;
+        if (existing != null) ReadExport(existing);
+        ReadExport(bytes);
+        var folder = Path.GetDirectoryName(full)!;
+        if (!Directory.Exists(folder)) throw new IOException("Choose an existing export folder.");
+        var temporary = Path.Combine(folder, ".lootdrop-export-" + Guid.NewGuid().ToString("N") + ".tmp");
+        try
+        {
+            using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            { stream.Write(bytes); stream.Flush(true); }
+            CheckDestination();
+            if (existing == null)
+                File.Move(temporary, full, overwrite: false);
+            else
+            {
+                if (!File.Exists(full) || Hash(SafeLocalFiles.Read(full, MaxBytes)) != Hash(existing))
+                    throw new IOException("Destination changed while preparing export. Choose it again.");
+                File.Move(temporary, full, overwrite: true);
+            }
+        }
+        finally { if (File.Exists(temporary)) File.Delete(temporary); }
+    }
+
     public byte[] Export()
     {
         var current = Current();
@@ -69,17 +173,21 @@ public sealed class LibraryTransferService(LocalLibraryService library)
         if (bytes.Length > MaxBytes) throw new IOException("Export exceeds 8 MiB.");
         return bytes;
     }
-    public LibraryImportPreview PreviewExport(byte[] bytes)
+    public LibraryImportPreview PreviewExport(byte[] bytes) =>
+        PreviewLibrary(JsonSerializer.SerializeToUtf8Bytes(ReadExport(bytes)));
+
+    private static LibraryState ReadExport(byte[] bytes)
     {
         if (bytes.Length > MaxBytes) throw new IOException("Import exceeds 8 MiB.");
-        var envelope = JsonSerializer.Deserialize<LibraryExport>(bytes) ?? throw new InvalidDataException("Invalid export.");
-        // Missing format/schema must not be accepted through property initializer defaults.
-        using var document = JsonDocument.Parse(bytes);
-        if (!document.RootElement.TryGetProperty("Format", out var format) || format.GetString() != "LootDrop-Version2-Library" ||
-            !document.RootElement.TryGetProperty("Schema", out var schema) || !schema.TryGetInt32(out var version) || version != 1 ||
-            !document.RootElement.TryGetProperty("Library", out _) || envelope.Library == null)
+        using var document = ParseDocument(bytes);
+        var root = document.RootElement;
+        RejectDuplicateProperties(root);
+        if (root.ValueKind != JsonValueKind.Object ||
+            !root.TryGetProperty("Format", out var format) || format.ValueKind != JsonValueKind.String || format.GetString() != "LootDrop-Version2-Library" ||
+            !root.TryGetProperty("Schema", out var schema) || schema.ValueKind != JsonValueKind.Number || !schema.TryGetInt32(out var version) || version != 1 ||
+            !root.TryGetProperty("Library", out var libraryObject))
             throw new InvalidDataException("Only supported LootDrop version 2 exports can be imported.");
-        return PreviewLibrary(JsonSerializer.SerializeToUtf8Bytes(envelope.Library));
+        return ParseLibraryObject(libraryObject);
     }
     public LibraryImportPreview PreviewBackup(string name)
     {

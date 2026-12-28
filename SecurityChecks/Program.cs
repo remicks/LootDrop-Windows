@@ -17,6 +17,18 @@ void Throws(Action action, string name)
     try { action(); } catch (Exception ex) when (ex is IOException or InvalidDataException) { Check(true, name); return; }
     throw new Exception("FAILED: " + name);
 }
+if (args.Contains("--data-preservation"))
+{
+    var scratch = Path.Combine(Path.GetTempPath(), "loot-preservation-" + Guid.NewGuid().ToString("N"));
+    Avalonia.AppBuilder.Configure<LootDrop.App>().UseHeadless(new AvaloniaHeadlessPlatformOptions()).SetupWithoutStarting();
+    DataPreservationChecks.Run(Check, scratch);
+    ReliabilityChecks.RunCore(Check, scratch);
+    ReliabilityChecks.RunWindow(Check, scratch, screenshots: false);
+    SuggestionChecks.Run(Check, scratch);
+    SelectedAuditChecks.Run(Check, scratch);
+    Console.WriteLine($"Completed {checks} data-preservation checks.");
+    return;
+}
 if (args.Contains("--audit-loot"))
 {
     var scratch = Path.Combine(Path.GetTempPath(), "loot-audit-" + Guid.NewGuid().ToString("N"));
@@ -154,7 +166,7 @@ var beforeInvalidSave = File.ReadAllBytes(Path.Combine(temp, "theme-storage", "l
 safeState.CustomThemes.Add(new CustomThemeRecord { Name = "Invalid", Hex = "not-a-color" });
 Throws(() => themeLibrary.Save(safeState), "Invalid custom theme cannot be saved");
 Check(beforeInvalidSave.SequenceEqual(File.ReadAllBytes(Path.Combine(temp, "theme-storage", "library.json"))), "Invalid theme save leaves original file unchanged");
-File.WriteAllText(libraryPath, "{\"CustomThemes\":[{\"Name\":\"Broken\",\"Hex\":null}]}");
+File.WriteAllText(libraryPath, "{\"Games\":[],\"CustomThemes\":[{\"Name\":\"Broken\",\"Hex\":null}]}");
 Throws(() => new LocalLibraryService(temp).Load(), "Null custom theme color rejected without UI failure");
 DesktopDockChecks.RunCore(Check, temp);
 ReliabilityChecks.RunCore(Check, temp);

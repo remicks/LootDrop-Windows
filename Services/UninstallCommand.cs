@@ -26,7 +26,7 @@ public static class UninstallCommand
             return Installation.ExitNotInstalled;
         }
         // Holding the single-instance lock keeps LootDrop from starting while its files are removed.
-        using var instance = SingleInstance.TryAcquire(AppPaths.DataRoot);
+        using var instance = InstanceLease.TryAcquire(AppPaths.DataRoot);
         if (instance == null)
         {
             Tell(quiet, "LootDrop is running. Choose Exit LootDrop from its tray menu, then uninstall again.", Information);

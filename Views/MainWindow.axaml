@@ -286,6 +286,13 @@
                 </Grid>
             </Border>
 
+                    <Border x:Name="LibrarySaveWarning" IsVisible="False" Background="{DynamicResource PanelBrush}" CornerRadius="8" Padding="8">
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="Library not saved. Retry or review a backup." TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive"/>
+                            <Button x:Name="RetryLibrarySaveButton" Content="Retry save" Click="RetryLibrarySave_Click" HorizontalAlignment="Left"/>
+                        </StackPanel>
+                    </Border>
+
             </StackPanel>
 
             <!-- Wallpaper sits behind the content; content remains interactive. -->

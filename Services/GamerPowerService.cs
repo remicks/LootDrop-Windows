@@ -31,18 +31,27 @@ public sealed class GamerPowerService
     {
         var bytes = await SafeHttp.GetBytesAsync(Http,
             "https://www.gamerpower.com/api/giveaways?type=game&sort-by=date", 8 * 1024 * 1024, cancellationToken);
-        using var stream = new System.IO.MemoryStream(bytes);
+        cancellationToken.ThrowIfCancellationRequested();
+        return ParseGiveaways(bytes);
+    }
 
+    // Pure parser also used by the offline regression fixtures.
+    public static IReadOnlyList<GameOffer> ParseGiveaways(byte[] bytes)
+    {
+        if (bytes.Length > 8 * 1024 * 1024) throw new System.IO.InvalidDataException("GamerPower response exceeds its limit.");
+        using var document = JsonDocument.Parse(bytes);
+        if (document.RootElement.ValueKind != JsonValueKind.Array)
+            throw new System.IO.InvalidDataException("GamerPower response must be an array.");
         var options = new JsonSerializerOptions
         {
             PropertyNameCaseInsensitive = true
         };
 
-        var giveaways = await JsonSerializer.DeserializeAsync<List<GamerPowerGiveaway>>(
-            stream, options, cancellationToken);
-
-        if (giveaways is null)
-            return Array.Empty<GameOffer>();
+        var giveaways = document.RootElement.Deserialize<List<GamerPowerGiveaway>>(options)
+            ?? throw new System.IO.InvalidDataException("GamerPower response must be an array.");
+        if (giveaways.Take(500).Any(g => g == null || g.Id <= 0 ||
+                string.IsNullOrWhiteSpace(g.Title) || string.IsNullOrWhiteSpace(g.Status)))
+            throw new System.IO.InvalidDataException("GamerPower response contains an invalid listing.");
 
         return giveaways
             .Where(g => g.Id > 0 &&

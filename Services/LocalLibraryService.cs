@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace LootDrop.Services;
 
@@ -39,18 +40,15 @@ public sealed class LocalLibraryService
         {
             CheckPaths();
             if (!File.Exists(_path)) return new LibraryState();
-            using var input = File.OpenRead(_path);
-            if (input.Length > MaxLibraryBytes) throw new IOException("Library exceeds 8 MiB.");
-            var state = JsonSerializer.Deserialize<LibraryState>(input)
-                ?? throw new InvalidDataException("Library is empty or invalid.");
-            Validate(state);
-            return state;
+            return LibraryTransferService.Parse(SafeLocalFiles.Read(_path, MaxLibraryBytes));
         }
         catch { _loadFailed = true; throw; }
     }
 
     public static void Validate(LibraryState state)
     {
+            if (state.Schema != 1)
+                throw new InvalidDataException("Unsupported library schema.");
             if (state.DesktopDockWidth is not (360 or 400 or 480 or 560) ||
                 state.DesktopDockMonitor == null || state.DesktopDockMonitor.Length > 32 ||
                 state.DesktopDockMonitor.Any(char.IsControl))
@@ -91,6 +89,8 @@ public sealed class LocalLibraryService
                     !IsHex(t.Hex) || t.BackgroundPath == null || t.BackgroundPath.Length > 4096 ||
                     t.BasePreset == null || t.BasePreset.Length > 64))
                 throw new InvalidDataException("Library contains unsupported data.");
+            if (state.Games.Select(OfferIdentity.Key).Distinct().Count() != state.Games.Count)
+                throw new InvalidDataException("Duplicate provider offer identities in library.");
     }
 
     private static bool IsHex(string? hex) => hex is { Length: 7 } && hex[0] == '#' && hex.Skip(1).All(char.IsAsciiHexDigit);
@@ -100,16 +100,22 @@ public sealed class LocalLibraryService
         if (_loadFailed) throw new IOException("Saving disabled to preserve the unreadable library. Back it up and repair it before restarting.");
         Validate(state);
         CheckPaths();
-        // Saves run on every filter click and toggle, so the daily snapshot is made (and today's checked) only once: later saves
-        // today skip reading and parsing both the library and the snapshot while the snapshot file is unchanged.
-        if (File.Exists(_path) && !DailyBackupChecked())
+        // Validate the current primary every time; skip only redundant daily snapshot verification.
+        // Retain compatible unknown local fields from a readable existing library, not incoming imports.
+        if (File.Exists(_path))
         {
+            // Never overwrite a malformed primary, even if today's backup has already been checked.
             var existing = SafeLocalFiles.Read(_path, MaxLibraryBytes);
-            new LibraryTransferService(this).DailyBackup(existing);
-            RememberDailyBackup();
+            state.CompatibleFields = LibraryTransferService.Parse(existing).CompatibleFields;
+            if (!DailyBackupChecked())
+            {
+                new LibraryTransferService(this).DailyBackup(existing);
+                RememberDailyBackup();
+            }
         }
         var bytes = JsonSerializer.SerializeToUtf8Bytes(state, new JsonSerializerOptions { WriteIndented = true });
         if (bytes.Length > MaxLibraryBytes) throw new IOException("Library exceeds 8 MiB.");
+        LibraryTransferService.Parse(bytes); // Never commit a serialization the strict reader cannot reload.
         var folder = Path.GetDirectoryName(_path)!;
         Directory.CreateDirectory(folder);
         var tempPath = _path + "." + Guid.NewGuid().ToString("N") + ".tmp";
@@ -144,6 +150,7 @@ public sealed class LocalLibraryService
         Validate(state); CheckPaths();
         var bytes = JsonSerializer.SerializeToUtf8Bytes(state, new JsonSerializerOptions { WriteIndented = true });
         if (bytes.Length > MaxLibraryBytes) throw new IOException("Library exceeds 8 MiB.");
+        LibraryTransferService.Parse(bytes);
         SafeLocalFiles.WriteAtomic(_path, bytes);
         _loadFailed = false;
         return bytes;
@@ -152,6 +159,9 @@ public sealed class LocalLibraryService
 
 public sealed class LibraryState
 {
+    public int Schema { get; set; } = 1;
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement>? CompatibleFields { get; set; }
     public List<SavedGame> Games { get; set; } = new();
     // Legacy single-platform setting is kept to read older library.json files.
     public string SelectedPlatform { get; set; } = "All";

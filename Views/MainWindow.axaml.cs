@@ -242,6 +242,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
+            SetSaveFailure(true);
             StatusText.Text = $"Saved library could not be read: {ex.Message}";
         }
         InitializeIconChoices();
@@ -318,14 +319,24 @@ public partial class MainWindow : Window
             };
             StoreWindowOptions(state); StoreFeatureOptions(state); StoreGameInfoOptions(state); StorePlayOptions(state); StoreUpdateOptions(state);
             _library.Save(state);
+            SetSaveFailure(false);
             LibraryChangedSinceRestore();
             return true;
         }
         catch (Exception ex)
         {
+            SetSaveFailure(true);
             StatusText.Text = $"Could not save library: {ex.Message}";
             return false;
         }
+    }
+
+    private void SetSaveFailure(bool failed) => LibrarySaveWarning.IsVisible = failed;
+
+    private void RetryLibrarySave_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_libraryOperation) return;
+        if (SaveLibrary()) StatusText.Text = "Library saved.";
     }
 
     private void Remember(GameOffer game)
@@ -346,7 +357,11 @@ public partial class MainWindow : Window
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
         deadline.CancelAfter(TimeSpan.FromSeconds(15));
-        try { return (source, await fetch(deadline.Token), ""); }
+        try
+        {
+            var games = FeedCacheService.ValidateLiveBatch(source, await fetch(deadline.Token));
+            return (source, games, "");
+        }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
         catch (OperationCanceledException)
         {

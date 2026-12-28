@@ -27,13 +27,26 @@ public sealed class AdditionalGiveawayService
 
     public async Task<IReadOnlyList<GameOffer>> GetEpicGiveawaysAsync(CancellationToken token)
     {
-        using var doc = JsonDocument.Parse(await SafeHttp.GetBytesAsync(Http, "https://store-site-backend-static.ak.epicgames.com/freeGamesPromotions?locale=en-US&country=US&allowCountries=US", 8 * 1024 * 1024, token));
-        var elements = doc.RootElement.GetProperty("data").GetProperty("Catalog").GetProperty("searchStore").GetProperty("elements");
+        var bytes = await SafeHttp.GetBytesAsync(Http, "https://store-site-backend-static.ak.epicgames.com/freeGamesPromotions?locale=en-US&country=US&allowCountries=US", 8 * 1024 * 1024, token);
+        token.ThrowIfCancellationRequested();
+        return ParseEpicGiveaways(bytes);
+    }
+
+    public static IReadOnlyList<GameOffer> ParseEpicGiveaways(byte[] bytes)
+    {
+        if (bytes.Length > 8 * 1024 * 1024) throw new System.IO.InvalidDataException("Epic response exceeds its limit.");
+        using var doc = JsonDocument.Parse(bytes);
+        if (!Prop(doc.RootElement, "data", out var data) || !Prop(data, "Catalog", out var catalog) ||
+            !Prop(catalog, "searchStore", out var search) || !Prop(search, "elements", out var elements) ||
+            elements.ValueKind != JsonValueKind.Array)
+            throw new System.IO.InvalidDataException("Epic response must contain the catalog elements array.");
         var result = new List<GameOffer>();
         foreach (var element in elements.EnumerateArray().Take(500))
         {
-            if (!Str(element, "title", out var title) || string.IsNullOrWhiteSpace(title) || title.Length > 512) continue;
+            // Clearly excluded add-ons are irrelevant to the base-game feed, even if their title is absent.
             if (Str(element, "offerType", out var offerType) && !offerType.Equals("BASE_GAME", StringComparison.OrdinalIgnoreCase)) continue;
+            if (!Str(element, "title", out var title) || string.IsNullOrWhiteSpace(title) || title.Length > 512)
+                throw new System.IO.InvalidDataException("Epic catalog contains an invalid listing.");
             if (!Prop(element, "price", out var price) || !Prop(price, "totalPrice", out var total) ||
                 !Num(total, "originalPrice", out var original) || !Num(total, "discountPrice", out var discounted) ||
                 original <= 0 || original > 100_000_000 || discounted != 0) continue;
@@ -95,9 +108,18 @@ public sealed class AdditionalGiveawayService
     {
         // A single page every 20 minutes, not a bulk crawler. CheapShark requires its own
         // redirect link for deals and prices are indicative, not checkout confirmation.
-        using var doc = JsonDocument.Parse(await SafeHttp.GetBytesAsync(Http, "https://www.cheapshark.com/api/1.0/deals?upperPrice=0&onSale=1&pageSize=60&sortBy=Recent", 8 * 1024 * 1024, token));
+        var bytes = await SafeHttp.GetBytesAsync(Http, "https://www.cheapshark.com/api/1.0/deals?upperPrice=0&onSale=1&pageSize=60&sortBy=Recent", 8 * 1024 * 1024, token);
+        token.ThrowIfCancellationRequested();
+        return ParseCheapSharkDeals(bytes);
+    }
+
+    public static IReadOnlyList<GameOffer> ParseCheapSharkDeals(byte[] bytes)
+    {
+        if (bytes.Length > 8 * 1024 * 1024) throw new System.IO.InvalidDataException("CheapShark response exceeds its limit.");
+        using var doc = JsonDocument.Parse(bytes);
         var result = new List<GameOffer>();
-        if (doc.RootElement.ValueKind != JsonValueKind.Array) return result;
+        if (doc.RootElement.ValueKind != JsonValueKind.Array)
+            throw new System.IO.InvalidDataException("CheapShark response must be an array.");
         foreach (var element in doc.RootElement.EnumerateArray().Take(500))
         {
             if (!Str(element, "title", out var title) || string.IsNullOrWhiteSpace(title) || title.Length > 512 ||
@@ -105,8 +127,9 @@ public sealed class AdditionalGiveawayService
                 !Str(element, "salePrice", out var sale) ||
                 !Str(element, "normalPrice", out var normal) ||
                 !decimal.TryParse(sale, NumberStyles.Number, CultureInfo.InvariantCulture, out var salePrice) ||
-                !decimal.TryParse(normal, NumberStyles.Number, CultureInfo.InvariantCulture, out var original) ||
-                salePrice != 0m || original <= 0m || original > 1_000_000m) continue;
+                !decimal.TryParse(normal, NumberStyles.Number, CultureInfo.InvariantCulture, out var original))
+                throw new System.IO.InvalidDataException("CheapShark response contains an invalid listing.");
+            if (salePrice != 0m || original <= 0m || original > 1_000_000m) continue;
             var link = "https://www.cheapshark.com/redirect?dealID=" + Uri.EscapeDataString(dealId);
             Str(element, "thumb", out var thumb);
             result.Add(new GameOffer
