@@ -29,6 +29,35 @@ public sealed class FeedCacheService(string root)
         SafeLocalFiles.Check(path);
         return path;
     }
+    // Reject malformed batches as unavailable, rather than retiring the previous valid
+    // cache or migrating a legacy identity after a conflicting invalid row was discarded.
+    public static IReadOnlyList<GameOffer> ValidateLiveBatch(string source, IReadOnlyList<GameOffer> games)
+    {
+        if (!Sources.Contains(source, StringComparer.Ordinal) || games == null)
+            throw new InvalidDataException("Unsupported provider batch.");
+        var bounded = games.Take(500).ToArray();
+        foreach (var game in bounded)
+        {
+            if (game == null || game.SourceName != source || game.Id <= 0 ||
+                string.IsNullOrWhiteSpace(game.Title) || game.Title.Length > 4096 ||
+                game.Description == null || game.Description.Length > 65536 ||
+                game.Platforms == null || game.Platforms.Length > 4096 ||
+                game.ProviderId == null || game.ProviderId.Length > 2048 ||
+                game.Worth == null || game.Worth.Length > 128 ||
+                game.OriginalValue < 0 || game.OriginalValue > 1_000_000m ||
+                !SafeOptionalAddress(game.ClaimUrl) || !SafeOptionalAddress(game.ImageUrl) ||
+                !SafeOptionalAddress(game.GamerPowerUrl) ||
+                (game.PlayStatus != null && game.PlayStatus.Length > 32))
+                throw new InvalidDataException("Provider returned an unsupported offer. Previous saved metadata was preserved.");
+        }
+        return bounded;
+    }
+
+    // Unknown HTTPS image hosts may be recorded, but TryImage still controls fetching.
+    // Empty addresses retain the existing disabled-claim/placeholder behavior.
+    private static bool SafeOptionalAddress(string? value) =>
+        value != null && (value.Length == 0 || UrlSafety.TryHttps(value, out _));
+
     public FeedSnapshot? Load(string source)
     {
         var path = PathFor(source);

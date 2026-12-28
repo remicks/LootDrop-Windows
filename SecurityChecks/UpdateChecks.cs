@@ -145,7 +145,7 @@ internal static class UpdateChecks
         // A library saved while tester prereleases were the default moves to stable releases once; a later opt-in is kept.
         var legacyLibrary=new LocalLibraryService(Path.Combine(root,"updates-legacy-channel"));
         Directory.CreateDirectory(legacyLibrary.DataDirectory);
-        File.WriteAllText(Path.Combine(legacyLibrary.DataDirectory,"library.json"),"{\"IncludePrereleases\":true,\"CheckUpdatesAutomatically\":true}");
+        File.WriteAllText(Path.Combine(legacyLibrary.DataDirectory,"library.json"),"{\"Games\":[],\"IncludePrereleases\":true,\"CheckUpdatesAutomatically\":true}");
         var legacy=new MainWindow(legacyLibrary,false,updateService:TestSigning.Service(client));legacy.Show();Dispatcher.UIThread.RunJobs();
         check(legacy.FindControl<CheckBox>("IncludePrereleasesCheck")!.IsChecked==false && legacy.FindControl<Border>("UpdateChannelNotice")!.IsVisible &&
             legacy.FindControl<TextBlock>("UpdateChannelMovedText")!.IsVisible && legacy.FindControl<TextBlock>("ChannelStatusText")!.Text=="Channel: Stable releases only" &&

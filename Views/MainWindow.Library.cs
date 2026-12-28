@@ -94,11 +94,13 @@ public partial class MainWindow
             _sourceHealth.Values.Any(v => v.Contains(": Cached")) ? "◷ OFFLINE CACHE" : "○ NOT REFRESHED";
     }
 
-    private bool StartLibraryOperation()
+    private bool StartLibraryOperation(bool reviewedRecovery = false)
     {
         if (_isLoading || _libraryOperation) { LibraryTransferStatus.Text = "Wait for the current refresh or library operation to finish."; return false; }
         // Finish a pending slider write before taking the reviewed import/export snapshot.
-        if (appearanceSaveTimer?.IsEnabled == true) SaveLibrary();
+        if (appearanceSaveTimer?.IsEnabled == true || filterSaveTimer?.IsEnabled == true) SaveLibrary();
+        if (!reviewedRecovery && LibrarySaveWarning.IsVisible)
+        { LibraryTransferStatus.Text = "Library has unsaved changes. Retry saving before exporting or undoing a restore."; return false; }
         _libraryOperation = true;
         CloseOfferDetails();
         _checksCancellation?.Cancel();
@@ -116,8 +118,8 @@ public partial class MainWindow
                 FileTypeChoices = new[] { new FilePickerFileType("LootDrop library JSON") { Patterns = new[] { "*.json" } } }
             });
             if (file == null) return;
-            await using var stream = await file.OpenWriteAsync();
-            stream.SetLength(0); await stream.WriteAsync(bytes);
+            var destination = file.TryGetLocalPath() ?? throw new IOException("Choose a regular local export file.");
+            new LibraryTransferService(_library).WriteExport(destination, bytes);
             LibraryTransferStatus.Text = "Export saved. It contains collection information and links; share it only deliberately.";
         }
         catch (Exception ex) { LibraryTransferStatus.Text = "Export failed: " + ex.Message; }
@@ -125,7 +127,7 @@ public partial class MainWindow
     }
     private async void ImportLibrary_Click(object? sender, RoutedEventArgs e)
     {
-        if (!StartLibraryOperation()) return;
+        if (!StartLibraryOperation(reviewedRecovery: true)) return;
         try
         {
             var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
@@ -144,7 +146,7 @@ public partial class MainWindow
     }
     private async void RestoreBackup_Click(object? sender, RoutedEventArgs e)
     {
-        if (!StartLibraryOperation()) return;
+        if (!StartLibraryOperation(reviewedRecovery: true)) return;
         try
         {
             var transfer = new LibraryTransferService(_library);
@@ -208,7 +210,7 @@ public partial class MainWindow
         var cancel = new Button { Content = "Cancel", IsCancel = true };
         apply.Click += (_, _) => dialog.Close(true); cancel.Click += (_, _) => dialog.Close(false);
         dialog.Content = new StackPanel { Margin = new Thickness(22), Spacing = 18, Children =
-        { new ScrollViewer { MaxHeight = 350, Content = new TextBlock { Text = preview.Summary, TextWrapping = Avalonia.Media.TextWrapping.Wrap } },
+        { new ScrollViewer { MaxHeight = 350, Content = new TextBlock { Text = (LibrarySaveWarning.IsVisible ? "The current session has unsaved changes. This reviewed replacement uses only the saved data and will discard unsaved collection/theme edits.\n\n" : "") + preview.Summary, TextWrapping = Avalonia.Media.TextWrapping.Wrap } },
             new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 12, Children = { cancel, apply } } } };
         if (!await dialog.ShowDialog<bool>(this)) { LibraryTransferStatus.Text = "Cancelled. Your library was not replaced."; return; }
         var result = transfer.ApplyWithUndo(preview);
@@ -220,6 +222,7 @@ public partial class MainWindow
 
     private void ApplyRecoveredLibrary(LibraryState state)
     {
+        SetSaveFailure(false);
         _saved.Clear();
         foreach (var game in state.Games.Where(g => g.IsWishlisted || g.IsClaimed || g.IsReportedNotFree)) _saved[OfferIdentity.Key(game)] = game;
         customThemes.Clear(); customThemes.AddRange(state.CustomThemes); RefreshSavedThemeList();
