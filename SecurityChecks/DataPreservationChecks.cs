@@ -85,7 +85,20 @@ internal static class DataPreservationChecks
         check(File.ReadAllBytes(Path.Combine(bomDir,"Backups",bomBackup)).SequenceEqual(bomPrimary) &&
             bomTransfer.PreviewBackup(bomBackup).GameCount==0,"BOM backup stays byte-exact and reviewable");
         check(bomTransfer.PreviewExport(Bom(bomTransfer.Export())).GameCount==0,"BOM portable export remains importable");
-        Reject(() => LibraryTransferService.Parse(Bom(new byte[LibraryTransferService.MaxBytes])),"Original byte limit includes BOM");
+        byte[] PaddedLibrary(int size)
+        {
+            var result=new byte[size]; Array.Fill(result,(byte)' ');
+            Encoding.UTF8.GetBytes("{\"Games\":[]}").CopyTo(result,0);
+            return result;
+        }
+        var exactlyMax=PaddedLibrary(LibraryTransferService.MaxBytes);
+        check(LibraryTransferService.Parse(exactlyMax).Games.Count==0,"Valid padded JSON exactly at original byte limit parses");
+        bool bomOverLimitRejected=false;
+        try { LibraryTransferService.Parse(Bom(exactlyMax)); }
+        catch(IOException ex) { bomOverLimitRejected=ex.Message.Contains("exceeds 8 MiB",StringComparison.Ordinal); }
+        check(bomOverLimitRejected,"Adding BOM to valid exactly-limit JSON triggers size-specific rejection");
+        check(LibraryTransferService.Parse(Bom(PaddedLibrary(LibraryTransferService.MaxBytes-3))).Games.Count==0,
+            "Valid BOM-prefixed padded JSON exactly at original byte limit parses");
         Reject(() => LibraryTransferService.Parse(Bom(bomPrimary)),"Repeated BOM is not silently removed");
         var aliasDir=Path.Combine(root,"alias-serialize"); var aliasStore=new LocalLibraryService(aliasDir);
         var aliasState=new LibraryState { CompatibleFields = new() { ["sortIndex"]=JsonSerializer.SerializeToElement(2) } };
