@@ -13,11 +13,11 @@ namespace LootDrop.Services;
 /// </summary>
 public sealed class SingleInstance : IDisposable
 {
-    private readonly Mutex _mutex;
+    private readonly InstanceLease _lease;
     private readonly EventWaitHandle _showRequest;
     private RegisteredWaitHandle? _registration;
 
-    private SingleInstance(Mutex mutex, EventWaitHandle showRequest) { _mutex = mutex; _showRequest = showRequest; }
+    private SingleInstance(InstanceLease lease, EventWaitHandle showRequest) { _lease = lease; _showRequest = showRequest; }
 
     public static bool WantsTray(IEnumerable<string> args) =>
         args.Any(arg => arg.Equals("--tray", StringComparison.OrdinalIgnoreCase));
@@ -33,15 +33,10 @@ public sealed class SingleInstance : IDisposable
     /// <summary>Returns the owner handle, or null when another copy already owns this data folder.</summary>
     public static SingleInstance? TryAcquire(string dataRoot)
     {
-        var name = BaseName(dataRoot);
-        var mutex = new Mutex(true, name, out var created);
-        if (!created)
-        {
-            // An abandoned mutex (the owner crashed) is ours to take over.
-            try { if (!mutex.WaitOne(0)) { mutex.Dispose(); return null; } }
-            catch (AbandonedMutexException) { }
-        }
-        return new SingleInstance(mutex, new EventWaitHandle(false, EventResetMode.AutoReset, name + "-show"));
+        var lease = InstanceLease.TryAcquire(dataRoot);
+        if (lease == null) return null;
+        try { return new SingleInstance(lease, new EventWaitHandle(false, EventResetMode.AutoReset, BaseName(dataRoot) + "-show")); }
+        catch { lease.Dispose(); throw; }
     }
 
     /// <summary>Asks the running copy to show its window. Returns false if it could not be reached.</summary>
@@ -65,6 +60,32 @@ public sealed class SingleInstance : IDisposable
     {
         _registration?.Unregister(null);
         _showRequest.Dispose();
+        _lease.Dispose();
+    }
+}
+
+// The same instance lock, without any show-request event or ThreadPool dependency.
+// Uninstall holds this lease until its file and registry operations finish, even
+// after removing the self-contained runtime containing System.Threading.ThreadPool.
+public sealed class InstanceLease : IDisposable
+{
+    private readonly Mutex _mutex;
+    private InstanceLease(Mutex mutex) => _mutex = mutex;
+
+    public static InstanceLease? TryAcquire(string dataRoot)
+    {
+        var mutex = new Mutex(true, SingleInstance.BaseName(dataRoot), out var created);
+        if (!created)
+        {
+            try { if (!mutex.WaitOne(0)) { mutex.Dispose(); return null; } }
+            catch (AbandonedMutexException) { }
+            catch { mutex.Dispose(); throw; }
+        }
+        return new InstanceLease(mutex);
+    }
+
+    public void Dispose()
+    {
         try { _mutex.ReleaseMutex(); } catch (ApplicationException) { }
         _mutex.Dispose();
     }

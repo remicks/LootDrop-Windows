@@ -60,6 +60,34 @@ internal static class FeatureChecks080
         check(OnOtherThread(()=>{using var again=SingleInstance.TryAcquire(instanceRoot);return again!=null;}),"After LootDrop exits a new launch can start normally");
         check(!SingleInstance.BaseName(@"C:\Users\Someone\Secret").Contains("Someone",StringComparison.OrdinalIgnoreCase) && SingleInstance.BaseName("a")==SingleInstance.BaseName("A"),"Instance names never contain the data path and ignore case");
 
+        // An uninstall shares exactly the same mutex but never creates/listens to the show event.
+        var removalRoot = Path.Combine(root, "removal-" + Guid.NewGuid().ToString("N"));
+        using (var launch = SingleInstance.TryAcquire(removalRoot))
+        {
+            check(launch != null && OnOtherThread(() => InstanceLease.TryAcquire(removalRoot)) == null,
+                "Uninstall cannot take the lease while the app owns the data folder");
+        }
+        using (var removal = InstanceLease.TryAcquire(removalRoot))
+        {
+            check(removal != null && OnOtherThread(() => SingleInstance.TryAcquire(removalRoot)) == null,
+                "App startup cannot pass the uninstall lease");
+            check(OnOtherThread(() => InstanceLease.TryAcquire(removalRoot)) == null,
+                "Concurrent uninstall cannot pass the same lease");
+            check(!SingleInstance.SignalExisting(removalRoot), "Uninstall does not create a show-request event");
+            check(OnOtherThread(() => { using var mutex = new Mutex(false, SingleInstance.BaseName(removalRoot)); return !mutex.WaitOne(0); }),
+                "Uninstall still owns the original named mutex");
+        }
+        check(OnOtherThread(() => { using var launch = SingleInstance.TryAcquire(removalRoot); return launch != null; }),
+            "After uninstall releases its lease, startup can acquire the same mutex");
+        Mutex? abandoned = null;
+        var holder = new Thread(() => abandoned = new Mutex(true, SingleInstance.BaseName(removalRoot)));
+        holder.Start();
+        holder.Join();
+        using (abandoned)
+        using (var recovered = InstanceLease.TryAcquire(removalRoot))
+            check(recovered != null && OnOtherThread(() => SingleInstance.TryAcquire(removalRoot)) == null,
+                "Uninstall recovers an abandoned named mutex without releasing the guard early");
+
         // Problem reports
         var reports=Path.Combine(root,"reports"); ProblemReporter.Initialize(reports);
         var report=ProblemReporter.Record("Unexpected error",new InvalidOperationException("fixture failure"));
