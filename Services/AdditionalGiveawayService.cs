@@ -41,28 +41,43 @@ public sealed class AdditionalGiveawayService
             elements.ValueKind != JsonValueKind.Array)
             throw new System.IO.InvalidDataException("Epic response must contain the catalog elements array.");
         var result = new List<GameOffer>();
+        var now = DateTimeOffset.UtcNow;
         foreach (var element in elements.EnumerateArray().Take(500))
         {
             // Clearly excluded add-ons are irrelevant to the base-game feed, even if their title is absent.
             if (Str(element, "offerType", out var offerType) && !offerType.Equals("BASE_GAME", StringComparison.OrdinalIgnoreCase)) continue;
             if (!Str(element, "title", out var title) || string.IsNullOrWhiteSpace(title) || title.Length > 512)
                 throw new System.IO.InvalidDataException("Epic catalog contains an invalid listing.");
+            // An unknown price must not be treated as evidence of ineligibility. The
+            // refresh error path retains the last good cache for the entire provider.
             if (!Prop(element, "price", out var price) || !Prop(price, "totalPrice", out var total) ||
                 !Num(total, "originalPrice", out var original) || !Num(total, "discountPrice", out var discounted) ||
-                original <= 0 || original > 100_000_000 || discounted != 0) continue;
-            if (!Prop(element, "promotions", out var promotions) ||
-                !Prop(promotions, "promotionalOffers", out var groups) || groups.ValueKind != JsonValueKind.Array) continue;
+                original < 0 || original > 100_000_000 || discounted < 0 || discounted > original)
+                throw new System.IO.InvalidDataException("Epic catalog contains an invalid price.");
+            if (original == 0 || discounted != 0) continue; // Free-to-play or nonzero current price.
+
+            if (!Prop(element, "promotions", out var promotions))
+                throw new System.IO.InvalidDataException("Epic catalog is missing promotion data.");
+            // An explicit null or an empty promotionalOffers array means no current
+            // promotion. An absent/wrongly typed array is not equivalent to a known empty one.
+            if (promotions.ValueKind == JsonValueKind.Null) continue;
+            if (!Prop(promotions, "promotionalOffers", out var groups) || groups.ValueKind != JsonValueKind.Array)
+                throw new System.IO.InvalidDataException("Epic catalog contains an invalid promotion list.");
             DateTimeOffset? expiration = null;
             foreach (var group in groups.EnumerateArray())
             {
-                if (!Prop(group, "promotionalOffers", out var offers) || offers.ValueKind != JsonValueKind.Array) continue;
+                if (!Prop(group, "promotionalOffers", out var offers) || offers.ValueKind != JsonValueKind.Array)
+                    throw new System.IO.InvalidDataException("Epic catalog contains an invalid promotion group.");
                 foreach (var offer in offers.EnumerateArray())
                 {
-                    if (!Prop(offer, "discountSetting", out var setting) || !Num(setting, "discountPercentage", out var percent) || percent != 0 ||
-                        !Str(offer, "startDate", out var start) || !Str(offer, "endDate", out var end) ||
-                        !DateTimeOffset.TryParse(start, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var from) ||
-                        !DateTimeOffset.TryParse(end, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var to)) continue;
-                    if (from <= DateTimeOffset.UtcNow && DateTimeOffset.UtcNow < to)
+                    if (!Prop(offer, "discountSetting", out var setting) || !Num(setting, "discountPercentage", out var percent) ||
+                        percent < 0 || percent > 100)
+                        throw new System.IO.InvalidDataException("Epic catalog contains an invalid promotion discount.");
+                    if (percent != 0) continue; // A valid non-free promotion is not a candidate.
+                    if (!EpicTimestamp(offer, "startDate", out var from) ||
+                        !EpicTimestamp(offer, "endDate", out var to) || from >= to)
+                        throw new System.IO.InvalidDataException("Epic catalog contains an invalid promotion window.");
+                    if (from <= now && now < to)
                         expiration = to;
                 }
             }
@@ -74,7 +89,8 @@ public sealed class AdditionalGiveawayService
             if (string.IsNullOrWhiteSpace(slug)) Str(element, "productSlug", out slug);
             if (string.IsNullOrWhiteSpace(slug)) Str(element, "urlSlug", out slug);
             slug = (slug ?? "").Trim('/');
-            if (string.IsNullOrWhiteSpace(slug) || slug.Contains("..", StringComparison.Ordinal) || slug.Contains('?')) continue;
+            if (string.IsNullOrWhiteSpace(slug) || slug.Contains("..", StringComparison.Ordinal) || slug.Contains('?'))
+                throw new System.IO.InvalidDataException("Epic active promotion is missing a usable store route.");
             var url = "https://store.epicgames.com/en-US/p/" + Uri.EscapeDataString(slug).Replace("%2F", "/", StringComparison.OrdinalIgnoreCase);
             var stableKey = Str(element, "id", out var epicId) ? epicId : slug;
             string imageUrl = "";
@@ -166,6 +182,18 @@ public sealed class AdditionalGiveawayService
         if (!Prop(source, name, out var item) || item.ValueKind != JsonValueKind.String) return false;
         value = item.GetString() ?? "";
         return true;
+    }
+    // The feed supplies ISO 8601 dates. A date-only, time-only, or zone-less value
+    // cannot establish a trusted promotion window independently of the PC locale.
+    private static bool EpicTimestamp(JsonElement source, string name, out DateTimeOffset value)
+    {
+        value = default;
+        if (!Prop(source, name, out var item) || item.ValueKind != JsonValueKind.String ||
+            !item.TryGetDateTimeOffset(out value)) return false;
+        var text = item.GetString()!;
+        return text.Length >= 20 && text[10] == 'T' &&
+            (text.EndsWith("Z", StringComparison.Ordinal) ||
+                (text.Length >= 25 && (text[^6] == '+' || text[^6] == '-') && text[^3] == ':'));
     }
     private static bool Num(JsonElement source, string name, out long value)
     {

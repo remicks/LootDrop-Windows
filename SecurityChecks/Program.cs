@@ -17,11 +17,22 @@ void Throws(Action action, string name)
     try { action(); } catch (Exception ex) when (ex is IOException or InvalidDataException) { Check(true, name); return; }
     throw new Exception("FAILED: " + name);
 }
+if (args.Contains("--epic-feed"))
+{
+    var scratch = Path.Combine(Path.GetTempPath(), "loot-epic-" + Guid.NewGuid().ToString("N"));
+    EpicFeedParserChecks.Run(Check);
+    Avalonia.AppBuilder.Configure<LootDrop.App>().UseHeadless(new AvaloniaHeadlessPlatformOptions()).SetupWithoutStarting();
+    EpicFeedWindowChecks.Run(Check, scratch);
+    Console.WriteLine($"Completed {checks} Epic feed parser and refresh checks.");
+    return;
+}
 if (args.Contains("--data-preservation"))
 {
     var scratch = Path.Combine(Path.GetTempPath(), "loot-preservation-" + Guid.NewGuid().ToString("N"));
     Avalonia.AppBuilder.Configure<LootDrop.App>().UseHeadless(new AvaloniaHeadlessPlatformOptions()).SetupWithoutStarting();
     DataPreservationChecks.Run(Check, scratch);
+    EpicFeedParserChecks.Run(Check);
+    EpicFeedWindowChecks.Run(Check, scratch);
     ReliabilityChecks.RunCore(Check, scratch);
     ReliabilityChecks.RunWindow(Check, scratch, screenshots: false);
     SuggestionChecks.Run(Check, scratch);
